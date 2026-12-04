@@ -32,7 +32,9 @@ void MAP_OBJECT_CELESTIAL::Position (int64_t tmNow, double& dX, double& dY, doub
 {
    ORBIT_POSITION pos;
 
-   if (PositionAtTick (tmNow, pos))
+   // A surface spins in place; its Orbit region holds spin data (W0 / sidereal
+   // period), not orbital elements, so it is never propagated as an orbit.
+   if (m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE && PositionAtTick (tmNow, pos))
    {
       dX = pos.dX;
       dY = pos.dY;
@@ -50,11 +52,47 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t tmNow, double& dQx, double& dQy, do
 {
    uint8_t bType = m_POD.Type.bType;
 
-   if (bType == MAP_OBJECT_TYPE_CELESTIAL_STAR
-      || bType == MAP_OBJECT_TYPE_CELESTIAL_PLANET
-      || bType == MAP_OBJECT_TYPE_CELESTIAL_MOON
-      || bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS)
+   if (bType == MAP_OBJECT_TYPE_CELESTIAL_SURFACE)
    {
+      int64_t tmSpinPeriod = m_POD.Orbit.Celestial.tmPeriod;
+
+      if (tmSpinPeriod != 0)
+      {
+         // Diurnal spin about the local polar axis = +Z (Z-up world). The prime
+         // meridian angle W0 (Orbit.dA, radians) is defined at the J2000 epoch, so
+         // the elapsed term is measured from J2000, not from tmNow's 1601 epoch:
+         // W(t) = W0 + ((tmNow - tJ2000) / tmSpinPeriod) * 2*pi.
+         // tJ2000 (2000-01-01 12:00 UTC) = 805,836,902,400 ticks of 1/64 s since
+         // 1601-01-01 UTC, which is tmNow's epoch.
+         const int64_t tmJ2000 = 805836902400LL;
+
+         double dW0Rad = m_POD.Orbit.Celestial.dA;
+         double dAngle = dW0Rad + (static_cast<double> (tmNow - tmJ2000) / static_cast<double> (tmSpinPeriod)) * TWO_PI;
+         double dHalf = dAngle * 0.5;
+
+         dQx = 0.0;
+         dQy = 0.0;
+         dQz = std::sin (dHalf);
+         dQw = std::cos (dHalf);
+      }
+      else
+      {
+         dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
+      }
+   }
+   else
+   {
+      // Every non-surface celestial carries a fixed orientation in Transform.Rotation
+      // -- a container/system frame (star/planet/moon/debris systems) or a body's
+      // pole/tilt (star/planet/moon/debris). An unset (all-zero) rotation yields
+      // identity. On a body only, Transform.Position is an optional precession
+      // axis*rate applied over tmNow; on a system it is the system's position in its
+      // parent, so it must never be read as a spin rate.
+      bool bBody = (bType == MAP_OBJECT_TYPE_CELESTIAL_STAR
+                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_PLANET
+                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_MOON
+                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS);
+
       double eX = m_POD.Transform.d4Rotation[0];
       double eY = m_POD.Transform.d4Rotation[1];
       double eZ = m_POD.Transform.d4Rotation[2];
@@ -71,7 +109,7 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t tmNow, double& dQx, double& dQy, do
          double dPrecZ = m_POD.Transform.d3Position[2];
          double dRate = std::sqrt (dPrecX * dPrecX + dPrecY * dPrecY + dPrecZ * dPrecZ);
 
-         if (dRate > 1e-30 && tmNow != 0)
+         if (bBody && dRate > 1e-30 && tmNow != 0)
          {
             double dAngle = dRate * static_cast<double> (tmNow);
             double dHalf = dAngle * 0.5;
@@ -91,31 +129,6 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t tmNow, double& dQx, double& dQy, do
             dQx = eX;  dQy = eY;  dQz = eZ;  dQw = eW;
          }
       }
-   }
-   else if (bType == MAP_OBJECT_TYPE_CELESTIAL_SURFACE)
-   {
-      int64_t tmSpinPeriod = m_POD.Orbit.Celestial.tmPeriod;
-
-      if (tmSpinPeriod != 0)
-      {
-         double dW0Rad = m_POD.Orbit.Celestial.dA;
-         double dAngle = dW0Rad + (static_cast<double> (tmNow) / static_cast<double> (tmSpinPeriod)) * TWO_PI;
-         double dHalf = dAngle * 0.5;
-
-         // Spin about the local polar axis = +Z (Z-up world).
-         dQx = 0.0;
-         dQy = 0.0;
-         dQz = std::sin (dHalf);
-         dQw = std::cos (dHalf);
-      }
-      else
-      {
-         dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
-      }
-   }
-   else
-   {
-      dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
    }
 }
 
