@@ -253,6 +253,7 @@ const char* MAP_OBJECT_CELESTIAL::GetTypeName (eTYPE eType)
    case MAP_OBJECT_TYPE_CELESTIAL_MOON:          pcszResult = "moon";              break;
    case MAP_OBJECT_TYPE_CELESTIAL_DEBRISSYSTEM:  pcszResult = "debrissystem";      break;
    case MAP_OBJECT_TYPE_CELESTIAL_DEBRIS:        pcszResult = "debris";            break;
+   case MAP_OBJECT_TYPE_CELESTIAL_SATELLITESYSTEM: pcszResult = "satellitesystem"; break;
    case MAP_OBJECT_TYPE_CELESTIAL_SATELLITE:     pcszResult = "satellite";         break;
    case MAP_OBJECT_TYPE_CELESTIAL_TRANSPORT:     pcszResult = "transport";         break;
    case MAP_OBJECT_TYPE_CELESTIAL_SURFACE:       pcszResult = "surface";           break;
