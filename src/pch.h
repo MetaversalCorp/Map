@@ -11,8 +11,9 @@
 #include <RMAP_Svc_SB/RMAP_Svc_SB.h>
 #include <RMAP_Svc_Rest/RMAP_Svc_Rest.h>
 #include <RMAP_Svc_SocketIO/RMAP_Svc_SocketIO.h>
-#include <Map/Map.h>
+#include <functional>
 #include <mutex>
+#include <Map/Map.h>
 
 #include "Library.h"
 #include "Package_SB.h"

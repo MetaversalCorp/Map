@@ -254,23 +254,41 @@ namespace RMAP
             MAP_OBJECT_TYPE_CELESTIAL_SURFACE = 20,
          };
 
+         typedef std::function<const MAP_OBJECT* (uint32_t)> CHILD_FN;
+
       public:
          MAP_OBJECT_CELESTIAL (uint16_t wClass, uint64_t twObjectIx, const MAP_OBJECT_POD& Pod = {});
          virtual ~MAP_OBJECT_CELESTIAL ();
 
-         bool HasOrbit () const;
+         bool IsSystem         () const;
+         bool IsBody           () const;
+         bool IsCounterweight  () const;
+         bool HasOrbit         () const;
+         bool Ring             (uint8_t bType_Parent, double& dInner, double& dOuter) const;
 
          void Position (int64_t tmNow, double& dX, double& dY, double& dZ)                 const override;
          void Rotation (int64_t tmNow, double& dQx, double& dQy, double& dQz, double& dQw) const override;
 
-         bool PositionAtTick (int64_t tmNow, ORBIT_POSITION& out) const;
-         VEC3 OrbitTrailPoint (double dE, int64_t tmElapsed)      const;
+         QUAT OrbitOrientation (int64_t tmNow)                    const;
+         bool PositionAtTick   (int64_t tmNow, ORBIT_POSITION& out) const;
+         VEC3 OrbitTrailPoint  (double dE, const QUAT& qOrbit)     const;
+
+         void Counterweight    (int64_t tmNow, uint32_t nChild, const CHILD_FN& fnChild, VEC3& vShift) const;
 
          static const char* GetTypeName (eTYPE eType);
 
          // Modifiers                                              
          void Orbit_Spin (const MAP_OBJECT_ORBIT_CELESTIAL& _Orbit_Spin)&;
          void Properties (const MAP_OBJECT_PROPERTIES_CELESTIAL& _Properties)&;
+
+      private:
+         VEC3 Ellipse (double dE) const;
+
+         mutable std::mutex   m_mxCounterweight;
+         mutable bool         m_bCounterweight;
+         mutable int64_t      m_tmCounterweight;
+         mutable uint32_t     m_nCounterweight;
+         mutable VEC3         m_vCounterweight;
       };
 
       class MAP_OBJECT_TERRESTRIAL : public MAP_OBJECT

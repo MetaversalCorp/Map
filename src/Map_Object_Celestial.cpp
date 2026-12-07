@@ -14,8 +14,30 @@ using namespace RMAP::MAP;
 **                                                     CLASS (MAP_OBJECT_CELESTIAL)                                           **
 *******************************************************************************************************************************/
 
+// The celestial contract. Time is TT ticks (1/64 s) since J2000.0. With R the
+// reference axes a row is measured in -- its parent's R when the parent is a
+// system, otherwise the parent's whole world orientation -- a row's world
+// transform is:
+//    system   q = R * O (t),  p = parent p + R * O (t) * ellipse (t)
+//    body     q = R * B (t),  p = parent p
+//    surface  q = R * Rz (spin (t)),  p = parent p
+// A system's orbit turning is not passed to its children, so as a local
+// transform (world = parent * local) a system reports its orbit position and an
+// identity rotation, and its children are measured in exactly R. A body reports
+// B (t) and no offset. A system with tmPeriod = 0 does not orbit: its
+// Transform.Position is a plain offset in R.
+//
+// Types up to and including star systems, and satellites and transports, keep
+// the older reading: Transform.Position is an offset, Transform.Rotation a fixed
+// orientation passed to the children, and an orbit (dA and tmPeriod set) lies in
+// the Transform.Rotation plane.
+
 MAP_OBJECT_CELESTIAL::MAP_OBJECT_CELESTIAL (uint16_t wClass, uint64_t twObjectIx, const MAP_OBJECT_POD& Pod) :
-   MAP_OBJECT (wClass, twObjectIx, Pod)
+   MAP_OBJECT (wClass, twObjectIx, Pod),
+   m_bCounterweight (false),
+   m_tmCounterweight (0),
+   m_nCounterweight (0),
+   m_vCounterweight { 0.0, 0.0, 0.0 }
 {
 }
 
@@ -23,18 +45,70 @@ MAP_OBJECT_CELESTIAL::~MAP_OBJECT_CELESTIAL ()
 {
 }
 
+// A system that carries an orbit and passes its reference axes, not its orbit
+// turning, to its children.
+bool MAP_OBJECT_CELESTIAL::IsSystem () const
+{
+   uint8_t bType = m_POD.Type.bType;
+
+   return (bType == MAP_OBJECT_TYPE_CELESTIAL_PLANETSYSTEM
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_MOONSYSTEM
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRISSYSTEM
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_SATELLITESYSTEM);
+}
+
+// A body: sits at its parent's origin, oriented by B (t).
+bool MAP_OBJECT_CELESTIAL::IsBody () const
+{
+   uint8_t bType = m_POD.Type.bType;
+
+   return (bType == MAP_OBJECT_TYPE_CELESTIAL_STAR
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_PLANET
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_MOON
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS);
+}
+
+// A system whose origin is its barycentre, so its children are shifted by its
+// counterweight (see Counterweight).
+bool MAP_OBJECT_CELESTIAL::IsCounterweight () const
+{
+   return (m_POD.Type.bType == MAP_OBJECT_TYPE_CELESTIAL_STARSYSTEM  ||  IsSystem ());
+}
+
 bool MAP_OBJECT_CELESTIAL::HasOrbit () const
 {
-   return m_POD.Orbit.Celestial.dA != 0.0 && m_POD.Orbit.Celestial.tmPeriod != 0 && m_POD.Transform.d4Rotation[3] != 0.0;
+   return (!IsBody ()  &&  m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE  &&  m_POD.Orbit.Celestial.dA != 0.0  &&  m_POD.Orbit.Celestial.tmPeriod != 0);
+}
+
+// A ring is a debris body sitting directly on a planet or moon body, with no
+// system between, so it never orbits: it is a flat annulus in the body's
+// equatorial (XY) plane, centred on the body, from Orbit.dB (inner radius) to
+// Orbit.dA (outer radius), in metres. Its texture is a radial strip whose
+// u = 0 column is the inner edge and u = 1 the outer edge.
+bool MAP_OBJECT_CELESTIAL::Ring (uint8_t bType_Parent, double& dInner, double& dOuter) const
+{
+   bool bRing = (m_POD.Type.bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS
+            &&  (bType_Parent == MAP_OBJECT_TYPE_CELESTIAL_PLANET  ||  bType_Parent == MAP_OBJECT_TYPE_CELESTIAL_MOON)
+            &&  m_POD.Orbit.Celestial.dB > 0.0
+            &&  m_POD.Orbit.Celestial.dA > m_POD.Orbit.Celestial.dB);
+
+   dInner = bRing ? m_POD.Orbit.Celestial.dB : 0.0;
+   dOuter = bRing ? m_POD.Orbit.Celestial.dA : 0.0;
+
+   return bRing;
 }
 
 void MAP_OBJECT_CELESTIAL::Position (int64_t tmNow, double& dX, double& dY, double& dZ) const
 {
    ORBIT_POSITION pos;
 
-   // A surface spins in place; its Orbit region holds spin data (tmOrigin /
-   // sidereal period), not orbital elements, so it is never propagated as an orbit.
-   if (m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE && PositionAtTick (tmNow, pos))
+   if (IsBody ())
+   {
+      dX = 0.0;
+      dY = 0.0;
+      dZ = 0.0;
+   }
+   else if (PositionAtTick (tmNow, pos))
    {
       dX = pos.dX;
       dY = pos.dY;
@@ -81,110 +155,164 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t tmNow, double& dQx, double& dQy, do
          dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
       }
    }
+   else if (IsSystem ())
+   {
+      dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
+   }
    else
    {
-      // Every non-surface celestial carries a fixed orientation in Transform.Rotation
-      // -- a container/system frame (star/planet/moon/debris systems) or a body's
-      // pole/tilt (star/planet/moon/debris). An unset (all-zero) rotation yields
-      // identity. On a body only, Transform.Position is an optional precession
-      // axis*rate applied over tmNow; on a system it is the system's position in its
-      // parent, so it must never be read as a spin rate.
-      bool bBody = (bType == MAP_OBJECT_TYPE_CELESTIAL_STAR
-                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_PLANET
-                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_MOON
-                ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS);
-
+      // Transform.Rotation is Q0, the orientation at J2000.0; an unset (all-zero)
+      // rotation is identity. A body turns by B (t) = P (w, t) * Q0, P the rotation
+      // about w by |w| t, where w is Transform.Position read as an angular velocity
+      // (rad/tick, in R). Anything else keeps Q0.
       double eX = m_POD.Transform.d4Rotation[0];
       double eY = m_POD.Transform.d4Rotation[1];
       double eZ = m_POD.Transform.d4Rotation[2];
       double eW = m_POD.Transform.d4Rotation[3];
 
-      if (eW == 0.0 && eX == 0.0 && eY == 0.0 && eZ == 0.0)
+      if (eW == 0.0  &&  eX == 0.0  &&  eY == 0.0  &&  eZ == 0.0)
+         eW = 1.0;
+
+      double dRateX = m_POD.Transform.d3Position[0];
+      double dRateY = m_POD.Transform.d3Position[1];
+      double dRateZ = m_POD.Transform.d3Position[2];
+      double dRate  = std::sqrt (dRateX * dRateX + dRateY * dRateY + dRateZ * dRateZ);
+
+      if (IsBody ()  &&  dRate > 0.0)
       {
-         dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
+         double dHalf    = 0.5 * dRate * static_cast<double> (tmNow);
+         double dSinHalf = std::sin (dHalf) / dRate;
+
+         QUAT qRate     = { dRateX * dSinHalf, dRateY * dSinHalf, dRateZ * dSinHalf, std::cos (dHalf) };
+         QUAT qComposed = QuatMultiply (qRate, { eX, eY, eZ, eW });
+
+         dQx = qComposed.dX;
+         dQy = qComposed.dY;
+         dQz = qComposed.dZ;
+         dQw = qComposed.dW;
       }
       else
       {
-         double dPrecX = m_POD.Transform.d3Position[0];
-         double dPrecY = m_POD.Transform.d3Position[1];
-         double dPrecZ = m_POD.Transform.d3Position[2];
-         double dRate = std::sqrt (dPrecX * dPrecX + dPrecY * dPrecY + dPrecZ * dPrecZ);
-
-         if (bBody && dRate > 1e-30 && tmNow != 0)
-         {
-            double dAngle = dRate * static_cast<double> (tmNow);
-            double dHalf = dAngle * 0.5;
-            double dSinHalf = std::sin (dHalf) / dRate;
-
-            QUAT qPrec = { dPrecX * dSinHalf, dPrecY * dSinHalf, dPrecZ * dSinHalf, std::cos (dHalf) };
-            QUAT qRot = { eX, eY, eZ, eW };
-            QUAT qComposed = QuatMultiply (qPrec, qRot);
-
-            dQx = qComposed.dX;
-            dQy = qComposed.dY;
-            dQz = qComposed.dZ;
-            dQw = qComposed.dW;
-         }
-         else
-         {
-            dQx = eX;  dQy = eY;  dQz = eZ;  dQw = eW;
-         }
+         dQx = eX;  dQy = eY;  dQz = eZ;  dQw = eW;
       }
    }
 }
 
+// The orientation of the orbit plane at tmNow, in the reference axes R: the
+// ellipse lies in its XY plane with periapsis on +X. For a system:
+//    O (t) = F * Rz (node0 + dX t) * Rx (inc0 + dY t) * Rz (arg0 + dZ t)
+// Transform.Rotation is Q0 = O (0) and Transform.Position holds the three element
+// rates (rad/tick): node, inclination, argument of periapsis. F is the
+// shortest-arc rotation taking +Z onto the node axis A, which is read from two
+// REAL columns -- A = +Z when fBrightness = fReflectivity = 0, else
+// (fBrightness, fReflectivity, sqrt (1 - x^2 - y^2)) -- and (node0, inc0, arg0)
+// is the Z-X-Z split of conj (F) * Q0. Anything else that orbits keeps Q0.
+MAP_OBJECT::QUAT MAP_OBJECT_CELESTIAL::OrbitOrientation (int64_t tmNow) const
+{
+   QUAT qOrigin = { m_POD.Transform.d4Rotation[0], m_POD.Transform.d4Rotation[1], m_POD.Transform.d4Rotation[2], m_POD.Transform.d4Rotation[3] };
+   QUAT qResult;
+
+   if (qOrigin.dW == 0.0  &&  qOrigin.dX == 0.0  &&  qOrigin.dY == 0.0  &&  qOrigin.dZ == 0.0)
+      qOrigin.dW = 1.0;
+
+   if (IsSystem ())
+   {
+      double dAxisX = m_POD.Properties.Celestial.fBrightness;
+      double dAxisY = m_POD.Properties.Celestial.fReflectivity;
+      double dAxisZ = std::sqrt (std::max (0.0, 1.0 - dAxisX * dAxisX - dAxisY * dAxisY));
+      double dSinA  = std::sqrt (dAxisX * dAxisX + dAxisY * dAxisY);
+      QUAT   qFrame = { 0.0, 0.0, 0.0, 1.0 };
+
+      if (dSinA > 0.0)
+      {
+         double dHalf    = 0.5 * std::atan2 (dSinA, dAxisZ);
+         double dSinHalf = std::sin (dHalf) / dSinA;
+
+         qFrame = { -dAxisY * dSinHalf, dAxisX * dSinHalf, 0.0, std::cos (dHalf) };
+      }
+
+      QUAT qLocal = QuatMultiply ({ -qFrame.dX, -qFrame.dY, -qFrame.dZ, qFrame.dW }, qOrigin);
+      VEC3 vNormal = RotateByQuat (qLocal.dX, qLocal.dY, qLocal.dZ, qLocal.dW, 0.0, 0.0, 1.0);
+      VEC3 vX      = RotateByQuat (qLocal.dX, qLocal.dY, qLocal.dZ, qLocal.dW, 1.0, 0.0, 0.0);
+      double dSinI = std::sqrt (vNormal.dX * vNormal.dX + vNormal.dY * vNormal.dY);
+      double dNode;
+      double dInc;
+      double dArg;
+
+      if (dSinI > 0.0)
+      {
+         double dNodeX = -vNormal.dY / dSinI;
+         double dNodeY =  vNormal.dX / dSinI;
+
+         dNode = std::atan2 (dNodeY, dNodeX);
+         dInc  = std::atan2 (dSinI, vNormal.dZ);
+         dArg  = std::atan2 (vNormal.dX * dNodeY * vX.dZ - vNormal.dY * dNodeX * vX.dZ + vNormal.dZ * (dNodeX * vX.dY - dNodeY * vX.dX), dNodeX * vX.dX + dNodeY * vX.dY);
+      }
+      else if (vNormal.dZ > 0.0)
+      {
+         dNode = 0.0;
+         dInc  = 0.0;
+         dArg  = std::atan2 (vX.dY, vX.dX);
+      }
+      else
+      {
+         dNode = 0.0;
+         dInc  = PI;
+         dArg  = std::atan2 (-vX.dY, vX.dX);
+      }
+
+      double dTick = static_cast<double> (tmNow);
+
+      dNode += m_POD.Transform.d3Position[0] * dTick;
+      dInc  += m_POD.Transform.d3Position[1] * dTick;
+      dArg  += m_POD.Transform.d3Position[2] * dTick;
+
+      QUAT qNode = { 0.0, 0.0, std::sin (0.5 * dNode), std::cos (0.5 * dNode) };
+      QUAT qInc  = { std::sin (0.5 * dInc), 0.0, 0.0, std::cos (0.5 * dInc) };
+      QUAT qArg  = { 0.0, 0.0, std::sin (0.5 * dArg), std::cos (0.5 * dArg) };
+
+      qResult = QuatMultiply (qFrame, QuatMultiply (qNode, QuatMultiply (qInc, qArg)));
+   }
+   else
+      qResult = qOrigin;
+
+   return qResult;
+}
+
+// The point on the orbit ellipse at eccentric anomaly dE, in the orbit plane:
+// periapsis on +X, sweeping toward +Y as E grows.
+MAP_OBJECT::VEC3 MAP_OBJECT_CELESTIAL::Ellipse (double dE) const
+{
+   double dA   = m_POD.Orbit.Celestial.dA;
+   double dB   = m_POD.Orbit.Celestial.dB;
+   double dEcc = (dA != 0.0) ? std::sqrt (std::max (0.0, 1.0 - (dB * dB) / (dA * dA))) : 0.0;
+
+   return { dA * (std::cos (dE) - dEcc), dB * std::sin (dE), 0.0 };
+}
+
+// The orbit position at tmNow in the reference axes, O (t) * ellipse (E), with E
+// solving Kepler's equation for M = 2 pi frac ((tmOrigin + t) / tmPeriod), taken
+// in whole ticks so it stays exact at any date.
 bool MAP_OBJECT_CELESTIAL::PositionAtTick (int64_t tmNow, ORBIT_POSITION& out) const
 {
    bool bResult = false;
 
-   if (m_POD.Orbit.Celestial.dA != 0.0 && m_POD.Orbit.Celestial.tmPeriod != 0 && m_POD.Transform.d4Rotation[3] != 0.0)
+   if (HasOrbit ())
    {
-      double dA = m_POD.Orbit.Celestial.dA;
-      double dB = m_POD.Orbit.Celestial.dB;
-      double dEcc = std::sqrt (1.0 - (dB * dB) / (dA * dA));
+      double  dA       = m_POD.Orbit.Celestial.dA;
+      double  dB       = m_POD.Orbit.Celestial.dB;
+      double  dEcc     = std::sqrt (std::max (0.0, 1.0 - (dB * dB) / (dA * dA)));
+      int64_t tmPeriod = m_POD.Orbit.Celestial.tmPeriod;
 
-      int64_t tmInOrbit = ((m_POD.Orbit.Celestial.tmOrigin + tmNow) % m_POD.Orbit.Celestial.tmPeriod + m_POD.Orbit.Celestial.tmPeriod) % m_POD.Orbit.Celestial.tmPeriod;
-      double  dM = (static_cast<double> (tmInOrbit) / static_cast<double> (m_POD.Orbit.Celestial.tmPeriod)) * TWO_PI;
-      double  dE = SolveKepler (dM, dEcc);
+      int64_t tmInOrbit = ((m_POD.Orbit.Celestial.tmOrigin + tmNow) % tmPeriod + tmPeriod) % tmPeriod;
+      double  dM        = (static_cast<double> (tmInOrbit) / static_cast<double> (tmPeriod)) * TWO_PI;
+      double  dE        = SolveKepler (dM, dEcc);
 
-      double dRx = m_POD.Transform.d4Rotation[0];
-      double dRy = m_POD.Transform.d4Rotation[1];
-      double dRz = m_POD.Transform.d4Rotation[2];
-      double dRw = m_POD.Transform.d4Rotation[3];
+      VEC3 vPosition = OrbitTrailPoint (dE, OrbitOrientation (tmNow));
 
-      if (tmNow != 0)
-      {
-         double dPrecX = m_POD.Transform.d3Position[0];
-         double dPrecY = m_POD.Transform.d3Position[1];
-         double dPrecZ = m_POD.Transform.d3Position[2];
-         double dRate = std::sqrt (dPrecX * dPrecX + dPrecY * dPrecY + dPrecZ * dPrecZ);
-
-         if (dRate > 1e-30)
-         {
-            double dAngle = dRate * static_cast<double> (tmNow);
-            double dHalf = dAngle * 0.5;
-            double dSinHalf = std::sin (dHalf) / dRate;
-
-            QUAT pPrec = { dPrecX * dSinHalf, dPrecY * dSinHalf, dPrecZ * dSinHalf, std::cos (dHalf) };
-            QUAT pComposed = QuatMultiply (pPrec, { dRx, dRy, dRz, dRw });
-            dRx = pComposed.dX;
-            dRy = pComposed.dY;
-            dRz = pComposed.dZ;
-            dRw = pComposed.dW;
-         }
-      }
-
-      double dLX = dA * (std::cos (dE) - dEcc);
-      double dLY = dB * std::sin (dE);
-
-      // Orbit lies in the local XY plane (Z-up world): perihelion on +X, sweeping
-      // toward +Y as E grows (prograde / counter-clockwise seen from +Z). The
-      // orientation quaternion tilts this plane into the reference frame.
-      VEC3 pPos = RotateByQuat (dRx, dRy, dRz, dRw, dLX, dLY, 0.0);
-
-      out.dX = pPos.dX;
-      out.dY = pPos.dY;
-      out.dZ = pPos.dZ;
+      out.dX = vPosition.dX;
+      out.dY = vPosition.dY;
+      out.dZ = vPosition.dZ;
       out.dE = dE;
 
       bResult = true;
@@ -193,42 +321,75 @@ bool MAP_OBJECT_CELESTIAL::PositionAtTick (int64_t tmNow, ORBIT_POSITION& out) c
    return bResult;
 }
 
-MAP_OBJECT::VEC3 MAP_OBJECT_CELESTIAL::OrbitTrailPoint (double dE, int64_t tmElapsed) const
+// A point on the orbit at eccentric anomaly dE, turned by qOrbit (see
+// OrbitOrientation), in the reference axes.
+MAP_OBJECT::VEC3 MAP_OBJECT_CELESTIAL::OrbitTrailPoint (double dE, const QUAT& qOrbit) const
 {
-   double dRx = m_POD.Transform.d4Rotation[0];
-   double dRy = m_POD.Transform.d4Rotation[1];
-   double dRz = m_POD.Transform.d4Rotation[2];
-   double dRw = m_POD.Transform.d4Rotation[3];
+   VEC3 vEllipse = Ellipse (dE);
 
-   if (tmElapsed != 0)
+   return RotateByQuat (qOrbit.dX, qOrbit.dY, qOrbit.dZ, qOrbit.dW, vEllipse.dX, vEllipse.dY, vEllipse.dZ);
+}
+
+// The shift that puts this system's origin at its barycentre. Orbital elements
+// are primary-centric (heliocentric for planets, planet-centric for moons), so
+// the primary sits at s = -sum (m_i r_i) / M, where r_i is each massive child
+// system's position (Position, before any spread) and M is the system's whole
+// mass: its own fMass, else the sum of its children's. Every child -- the primary
+// and each child system -- is shifted by s, so every primary-relative vector
+// (the Sun's direction from Earth, the Moon's from Earth) stays exact. fnChild
+// returns child n of nChild (or nullptr). The result is cached for the last
+// (tmNow, nChild), so a frame computes it once however many children ask.
+void MAP_OBJECT_CELESTIAL::Counterweight (int64_t tmNow, uint32_t nChild, const CHILD_FN& fnChild, VEC3& vShift) const
+{
+   std::lock_guard<std::mutex> lock (m_mxCounterweight);
+
+   if (!m_bCounterweight  ||  m_tmCounterweight != tmNow  ||  m_nCounterweight != nChild)
    {
-      double dPrecX = m_POD.Transform.d3Position[0];
-      double dPrecY = m_POD.Transform.d3Position[1];
-      double dPrecZ = m_POD.Transform.d3Position[2];
-      double dRate = std::sqrt (dPrecX * dPrecX + dPrecY * dPrecY + dPrecZ * dPrecZ);
+      double dMomentX = 0.0;
+      double dMomentY = 0.0;
+      double dMomentZ = 0.0;
+      double dMass    = 0.0;
 
-      if (dRate > 1e-30)
+      for (uint32_t n = 0; n < nChild; n++)
       {
-         double dAngle = dRate * static_cast<double> (tmElapsed);
-         double dHalf = dAngle * 0.5;
-         double dSinHalf = std::sin (dHalf) / dRate;
+         const MAP_OBJECT* pChild = fnChild (n);
 
-         QUAT pPrec = { dPrecX * dSinHalf, dPrecY * dSinHalf, dPrecZ * dSinHalf, std::cos (dHalf) };
-         QUAT pComposed = QuatMultiply (pPrec, { dRx, dRy, dRz, dRw });
-         dRx = pComposed.dX;
-         dRy = pComposed.dY;
-         dRz = pComposed.dZ;
-         dRw = pComposed.dW;
+         if (pChild  &&  pChild->m_wClass == MAP_OBJECT_CLASS_CELESTIAL)
+         {
+            const MAP_OBJECT_CELESTIAL* pCelestial = static_cast<const MAP_OBJECT_CELESTIAL*> (pChild);
+            double                      dChild     = pCelestial->m_POD.Properties.Celestial.fMass;
+
+            if (dChild > 0.0)
+            {
+               dMass += dChild;
+
+               if (pCelestial->IsSystem ())
+               {
+                  VEC3 vPosition;
+                  pCelestial->MAP_OBJECT::Position (tmNow, vPosition);
+
+                  dMomentX += dChild * vPosition.dX;
+                  dMomentY += dChild * vPosition.dY;
+                  dMomentZ += dChild * vPosition.dZ;
+               }
+            }
+         }
       }
+
+      if (m_POD.Properties.Celestial.fMass > 0.0f)
+         dMass = m_POD.Properties.Celestial.fMass;
+
+      if (IsCounterweight ()  &&  dMass > 0.0)
+         m_vCounterweight = { -dMomentX / dMass, -dMomentY / dMass, -dMomentZ / dMass };
+      else
+         m_vCounterweight = { 0.0, 0.0, 0.0 };
+
+      m_bCounterweight  = true;
+      m_tmCounterweight = tmNow;
+      m_nCounterweight  = nChild;
    }
 
-   double dA = m_POD.Orbit.Celestial.dA;
-   double dB = m_POD.Orbit.Celestial.dB;
-   double dEcc = std::sqrt (1.0 - (dB * dB) / (dA * dA));
-   double dLX = dA * (std::cos (dE) - dEcc);
-   double dLY = dB * std::sin (dE);
-
-   return RotateByQuat (dRx, dRy, dRz, dRw, dLX, dLY, 0.0);
+   vShift = m_vCounterweight;
 }
 
 const char* MAP_OBJECT_CELESTIAL::GetTypeName (eTYPE eType)
