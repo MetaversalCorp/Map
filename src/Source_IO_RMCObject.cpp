@@ -480,8 +480,6 @@ IO_RMCOBJECT::FACTORY* IO_RMCOBJECT::factory ()
    return new FACTORY ("Socket.IO", "RMCObject", MAP_OBJECT_CLASS_CELESTIAL, aAction, true);
 }
 
-//#define USE_MAP_ZUP
-
 void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
    RMCOBJECT* pModelIO = dynamic_cast<RMCOBJECT*> (pModel);
@@ -499,10 +497,9 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 
    Owner.twOwner  = jSrc["pOwner"]["twRPersonaIx"];
 
-#ifdef USE_MAP_ZUP               // Temporarily disabled until Map Data is converted
    int n;
 
-   for (n=0; n < 3; n++)
+   for (n = 0; n < 3; n++)
       Transform.d3Position[n] = jSrc["pTransform"]["Position"][n];
 
    for (n = 0; n < 4; n++)
@@ -513,27 +510,6 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 
    for (n = 0; n < 3; n++)
       Bound.d3Max[n]          = jSrc["pBound"]["Max"][n];
-#else
-double dP = jSrc["pTransform"]["Position"][2];
-double dR = jSrc["pTransform"]["Rotation"][2];
-
-   Transform.d3Position[0] =       jSrc["pTransform"]["Position"][0];
-   Transform.d3Position[1] = 0.0 - dP;
-   Transform.d3Position[2] =       jSrc["pTransform"]["Position"][1];
-
-   Transform.d4Rotation[0] =       jSrc["pTransform"]["Rotation"][0];
-   Transform.d4Rotation[1] = 0.0 - dR;
-   Transform.d4Rotation[2] =       jSrc["pTransform"]["Rotation"][1];
-   Transform.d4Rotation[3] =       jSrc["pTransform"]["Rotation"][3];
-
-   Transform.d3Scale[0]    =       jSrc["pTransform"]["Scale"][0];
-   Transform.d3Scale[1]    =       jSrc["pTransform"]["Scale"][2];
-   Transform.d3Scale[2]    =       jSrc["pTransform"]["Scale"][1];
-
-   Bound.d3Max[0]          =       jSrc["pBound"]["Max"][0];
-   Bound.d3Max[1]          =       jSrc["pBound"]["Max"][2];
-   Bound.d3Max[2]          =       jSrc["pBound"]["Max"][1];
-#endif
 
    Orbit_Spin.tmPeriod     = jSrc["pOrbit_Spin"]["tmPeriod"];
    Orbit_Spin.tmOrigin     = jSrc["pOrbit_Spin"]["tmOrigin"];

@@ -32,8 +32,8 @@ void MAP_OBJECT_CELESTIAL::Position (int64_t tmNow, double& dX, double& dY, doub
 {
    ORBIT_POSITION pos;
 
-   // A surface spins in place; its Orbit region holds spin data (W0 / sidereal
-   // period), not orbital elements, so it is never propagated as an orbit.
+   // A surface spins in place; its Orbit region holds spin data (tmOrigin /
+   // sidereal period), not orbital elements, so it is never propagated as an orbit.
    if (m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE && PositionAtTick (tmNow, pos))
    {
       dX = pos.dX;
@@ -58,16 +58,17 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t tmNow, double& dQx, double& dQy, do
 
       if (tmSpinPeriod != 0)
       {
-         // Diurnal spin about the local polar axis = +Z (Z-up world). The prime
-         // meridian angle W0 (Orbit.dA, radians) is defined at the J2000 epoch, so
-         // the elapsed term is measured from J2000, not from tmNow's 1601 epoch:
-         // W(t) = W0 + ((tmNow - tJ2000) / tmSpinPeriod) * 2*pi.
-         // tJ2000 (2000-01-01 12:00 UTC) = 805,836,902,400 ticks of 1/64 s since
-         // 1601-01-01 UTC, which is tmNow's epoch.
-         const int64_t tmJ2000 = 805836902400LL;
+         // Diurnal spin about the body's polar axis +Z (Z-up world). tmNow is TT
+         // ticks (1/64 s) since J2000.0, and the spin phase is
+         // frac ((tmOrigin + tmNow) / tmPeriod), taken in whole ticks so it stays
+         // exact at any date. A negative period turns the other way (retrograde).
+         int64_t tmAbs  = tmSpinPeriod < 0 ? -tmSpinPeriod : tmSpinPeriod;
+         int64_t tmSpin = ((m_POD.Orbit.Celestial.tmOrigin + tmNow) % tmAbs + tmAbs) % tmAbs;
 
-         double dW0Rad = m_POD.Orbit.Celestial.dA;
-         double dAngle = dW0Rad + (static_cast<double> (tmNow - tmJ2000) / static_cast<double> (tmSpinPeriod)) * TWO_PI;
+         double dAngle = (static_cast<double> (tmSpin) / static_cast<double> (tmAbs)) * TWO_PI;
+         if (tmSpinPeriod < 0)
+            dAngle = -dAngle;
+
          double dHalf = dAngle * 0.5;
 
          dQx = 0.0;
