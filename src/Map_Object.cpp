@@ -174,17 +174,17 @@ void MAP_OBJECT::Children (uint32_t nChildren) &
    m_nChildren = nChildren;
 }
 
-void MAP_OBJECT::Position (int64_t tmNow, double& dX, double& dY, double& dZ) const
+void MAP_OBJECT::Position (int64_t ttNow, double& dX, double& dY, double& dZ) const
 {
-   (void)tmNow;
+   (void)ttNow;
    dX = m_POD.Transform.d3Position[0];
    dY = m_POD.Transform.d3Position[1];
    dZ = m_POD.Transform.d3Position[2];
 }
 
-void MAP_OBJECT::Rotation (int64_t tmNow, double& dQx, double& dQy, double& dQz, double& dQw) const
+void MAP_OBJECT::Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const
 {
-   (void)tmNow;
+   (void)ttNow;
    dQx = m_POD.Transform.d4Rotation[0];
    dQy = m_POD.Transform.d4Rotation[1];
    dQz = m_POD.Transform.d4Rotation[2];
@@ -198,14 +198,14 @@ void MAP_OBJECT::Scale (double& dX, double& dY, double& dZ) const
    dZ = m_POD.Transform.d3Scale[2];
 }
 
-void MAP_OBJECT::Position (int64_t tmNow, VEC3& vPosition) const
+void MAP_OBJECT::Position (int64_t ttNow, VEC3& vPosition) const
 {
-   Position (tmNow, vPosition.dX, vPosition.dY, vPosition.dZ);
+   Position (ttNow, vPosition.dX, vPosition.dY, vPosition.dZ);
 }
 
-void MAP_OBJECT::Rotation (int64_t tmNow, QUAT& qRotation) const
+void MAP_OBJECT::Rotation (int64_t ttNow, QUAT& qRotation) const
 {
-   Rotation (tmNow, qRotation.dX, qRotation.dY, qRotation.dZ, qRotation.dW);
+   Rotation (ttNow, qRotation.dX, qRotation.dY, qRotation.dZ, qRotation.dW);
 }
 
 void MAP_OBJECT::Scale (VEC3& vScale) const

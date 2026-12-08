@@ -213,8 +213,8 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_ORBIT_SPINX
       "\"twRMCObjectIx\"                     : 0,"
       "\"pOrbit_Spin\"                       :"
       "{"
-         "\"tmPeriod\"                       : 0,"
-         "\"tmOrigin\"                       : 0,"
+         "\"dtxPeriod\"                      : 0,"
+         "\"dtxOrigin\"                      : 0,"
          "\"dA\"                             : 0,"
          "\"dB\"                             : 0"
       "}"
@@ -301,8 +301,8 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RMCOBJECT_OPENX
       "},"
       "\"pOrbit_Spin\"                       :"
       "{"
-         "\"tmPeriod\"                       : 0,"
-         "\"tmOrigin\"                       : 0,"
+         "\"dtxPeriod\"                      : 0,"
+         "\"dtxOrigin\"                      : 0,"
          "\"dA\"                             : 0,"
          "\"dB\"                             : 0"
       "},"
@@ -511,8 +511,8 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    for (n = 0; n < 3; n++)
       Bound.d3Max[n]          = jSrc["pBound"]["Max"][n];
 
-   Orbit_Spin.tmPeriod     = jSrc["pOrbit_Spin"]["tmPeriod"];
-   Orbit_Spin.tmOrigin     = jSrc["pOrbit_Spin"]["tmOrigin"];
+   Orbit_Spin.dtxPeriod    = jSrc["pOrbit_Spin"]["dtxPeriod"];
+   Orbit_Spin.dtxOrigin    = jSrc["pOrbit_Spin"]["dtxOrigin"];
    Orbit_Spin.dA           = jSrc["pOrbit_Spin"]["dA"];
    Orbit_Spin.dB           = jSrc["pOrbit_Spin"]["dB"];
 

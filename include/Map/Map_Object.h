@@ -57,8 +57,8 @@ namespace RMAP
 
       struct MAP_OBJECT_ORBIT_CELESTIAL
       {
-         int64_t               tmPeriod;
-         int64_t               tmOrigin;
+         int64_t               dtxPeriod;
+         int64_t               dtxOrigin;
          double                dA;
          double                dB;
       };
@@ -181,11 +181,11 @@ namespace RMAP
          bool GetTexture (const uint8_t*& pTex, int& nTexW, int& nTexH); // WRONG, shouldn't return pointer to pTex
          void SetTexture (const uint8_t* pTex, int nTexW, int nTexH);
 
-         virtual void Position (int64_t tmNow, double& dX, double& dY, double& dZ)                 const;
-         virtual void Rotation (int64_t tmNow, double& dQx, double& dQy, double& dQz, double& dQw) const;
+         virtual void Position (int64_t ttNow, double& dX, double& dY, double& dZ)                 const;
+         virtual void Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const;
 
-         void         Position (int64_t tmNow, VEC3& vPosition)                                    const;
-         void         Rotation (int64_t tmNow, QUAT& qRotation)                                    const;
+         void         Position (int64_t ttNow, VEC3& vPosition)                                    const;
+         void         Rotation (int64_t ttNow, QUAT& qRotation)                                    const;
 
          // Accessors
          void     GetPOD   (MAP_OBJECT_POD& Pod)                                                   const &;
@@ -266,14 +266,14 @@ namespace RMAP
          bool HasOrbit         () const;
          bool Ring             (uint8_t bType_Parent, double& dInner, double& dOuter) const;
 
-         void Position (int64_t tmNow, double& dX, double& dY, double& dZ)                 const override;
-         void Rotation (int64_t tmNow, double& dQx, double& dQy, double& dQz, double& dQw) const override;
+         void Position (int64_t ttNow, double& dX, double& dY, double& dZ)                 const override;
+         void Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const override;
 
-         QUAT OrbitOrientation (int64_t tmNow)                    const;
-         bool PositionAtTick   (int64_t tmNow, ORBIT_POSITION& out) const;
+         QUAT OrbitOrientation (int64_t ttNow)                    const;
+         bool PositionAtTick   (int64_t ttNow, ORBIT_POSITION& out) const;
          VEC3 OrbitTrailPoint  (double dE, const QUAT& qOrbit)     const;
 
-         void Counterweight    (int64_t tmNow, uint32_t nChild, const CHILD_FN& fnChild, VEC3& vShift) const;
+         void Counterweight    (int64_t ttNow, uint32_t nChild, const CHILD_FN& fnChild, VEC3& vShift) const;
 
          static const char* GetTypeName (eTYPE eType);
 
@@ -286,7 +286,7 @@ namespace RMAP
 
          mutable std::mutex   m_mxCounterweight;
          mutable bool         m_bCounterweight;
-         mutable int64_t      m_tmCounterweight;
+         mutable int64_t      m_ttCounterweight;
          mutable uint32_t     m_nCounterweight;
          mutable VEC3         m_vCounterweight;
       };

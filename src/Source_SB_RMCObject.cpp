@@ -348,8 +348,8 @@ void SB_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    Transform.d3Scale[1]    = jSrc["pTransform"]["vScale"]["dY"];
    Transform.d3Scale[2]    = jSrc["pTransform"]["vScale"]["dZ"];
 
-   Orbit_Spin.tmPeriod     = jSrc["pOrbit_Spin"]["tmPeriod"];
-   Orbit_Spin.tmOrigin     = jSrc["pOrbit_Spin"]["tmOrigin"];
+   Orbit_Spin.dtxPeriod    = jSrc["pOrbit_Spin"]["dtxPeriod"];
+   Orbit_Spin.dtxOrigin    = jSrc["pOrbit_Spin"]["dtxOrigin"];
    Orbit_Spin.dA           = jSrc["pOrbit_Spin"]["dA"];
    Orbit_Spin.dB           = jSrc["pOrbit_Spin"]["dB"];
 

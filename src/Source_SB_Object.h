@@ -25,8 +25,8 @@
 
 #define RMCOMMON_ORBIT_SPIN_SB "\"pOrbit_Spin\":"                                   \
    "{"                                                                              \
-      "\"tmPeriod\"          : \"TIME\","                                           \
-      "\"tmOrigin\"          : \"TIME\","                                           \
+      "\"dtxPeriod\"         : \"TIME\","                                           \
+      "\"dtxOrigin\"         : \"TIME\","                                           \
       "\"dA\"                : \"DOUBLE\","                                         \
       "\"dB\"                : \"DOUBLE\""                                          \
    "}"                                                                              
