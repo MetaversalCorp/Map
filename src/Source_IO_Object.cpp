@@ -133,9 +133,35 @@ IO_OBJECT::~IO_OBJECT ()
 {
 }
 
+// An object whose text is not JSON is skipped; one bad row must not lose the
+// rest of the response.
+static bool Object_Parse (const ordered_json& jRow, ordered_json& jObject)
+{
+   bool bResult = false;
+   auto it      = jRow.is_object () ? jRow.find ("Object") : jRow.end ();
+
+   if (it != jRow.end ()  &&  it->is_string ())
+   {
+      try
+      {
+         jObject = ordered_json::parse (it->get<std::string> ());
+         bResult = true;
+      }
+      catch (const ordered_json::parse_error&)
+      {
+      }
+   }
+
+   return bResult;
+}
+
 void IO_OBJECT::ParseResponse (ordered_json& jResponse, ordered_json& jResult)
 {
-   jResult["Parent"] = ordered_json::parse (jResponse["aResultSet"][0][0]["Object"].get<std::string> ());
+   ordered_json jObject;
+
+   if (jResponse["aResultSet"].is_array ()  &&  jResponse["aResultSet"].size () > 0  &&  jResponse["aResultSet"][0].is_array ()  &&  jResponse["aResultSet"][0].size () > 0  &&  Object_Parse (jResponse["aResultSet"][0][0], jObject))
+      jResult["Parent"] = jObject;
+
    jResult["aChild"] = ordered_json::array ();
    for (size_t i = 1; i < jResponse["aResultSet"].size (); i++)
    {
@@ -143,7 +169,8 @@ void IO_OBJECT::ParseResponse (ordered_json& jResponse, ordered_json& jResult)
 
       for (size_t j = 0; j < jResponse["aResultSet"][i].size (); j++)
       {
-         jChildRow.push_back (ordered_json::parse (jResponse["aResultSet"][i][j]["Object"].get<std::string> ()));
+         if (Object_Parse (jResponse["aResultSet"][i][j], jObject))
+            jChildRow.push_back (jObject);
       }
 
       jResult["aChild"].push_back (jChildRow);
@@ -164,14 +191,14 @@ void IO_OBJECT::Response (RMAP::CORE::CLIENT::IACTION* pIAction)
 
       ParseResponse (jResponse, jResult);
 
-      ordered_json jObjectHead = jResult["Parent"]["pObjectHead"];
+      ordered_json jSelf = jResult["Parent"]["ObjectHead"]["Self"];
 
-      RMAP::CORE::MEM::OBJECTBANK* pObjectBank = pClientIO->pMem ()->ObjectBank (jObjectHead["wClass_Object"]);
+      RMAP::CORE::MEM::OBJECTBANK* pObjectBank = (jSelf["wClass"].is_number_integer ()  &&  jSelf["twObjectIx"].is_number_integer ()) ? pClientIO->pMem ()->ObjectBank (jSelf["wClass"].get<uint16_t> ()) : NULL;
       SOURCE* pObject;
 
       if (pObjectBank != NULL)
       {
-         if ((pObject = pObjectBank->Get (NULL, jObjectHead["twObjectIx"])) != NULL)
+         if ((pObject = pObjectBank->Get (NULL, jSelf["twObjectIx"].get<uint64_t> ())) != NULL)
          {
             pObject->Recovering ();
 

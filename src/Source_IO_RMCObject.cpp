@@ -8,6 +8,9 @@
 
 #include "pch.h"
 
+#include <cmath>
+#include <cstring>
+
 using namespace RMAP::MAP;
 
 /*******************************************************************************************************************************
@@ -480,59 +483,180 @@ IO_RMCOBJECT::FACTORY* IO_RMCOBJECT::factory ()
    return new FACTORY ("Socket.IO", "RMCObject", MAP_OBJECT_CLASS_CELESTIAL, aAction, true);
 }
 
+// Reading one object. A field that is missing or of the wrong JSON type keeps
+// its default; nothing here may throw, since it runs on the socket thread.
+
+static const ordered_json* Member (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pResult = NULL;
+
+   if (j.is_object ())
+   {
+      auto it = j.find (sKey);
+
+      if (it != j.end ())
+         pResult = &*it;
+   }
+
+   return pResult;
+}
+
+static const ordered_json* Group (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pResult = Member (j, sKey);
+
+   return (pResult  &&  pResult->is_object ()) ? pResult : NULL;
+}
+
+static std::string Text (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pValue = Member (j, sKey);
+
+   return (pValue  &&  pValue->is_string ()) ? pValue->get<std::string> () : std::string ();
+}
+
+static void Double_Read (const ordered_json& j, const char* sKey, double& dValue)
+{
+   const ordered_json* pValue = Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number ())
+      dValue = pValue->get<double> ();
+}
+
+static void Float_Read (const ordered_json& j, const char* sKey, float& fValue)
+{
+   const ordered_json* pValue = Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number ())
+      fValue = pValue->get<float> ();
+}
+
+static void Integer_Read (const ordered_json& j, const char* sKey, int64_t& nValue)
+{
+   const ordered_json* pValue = Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number_integer ())
+      nValue = pValue->get<int64_t> ();
+   else if (pValue  &&  pValue->is_number ())
+      nValue = static_cast<int64_t> (pValue->get<double> ());
+}
+
+static uint8_t Byte_Read (const ordered_json& j, const char* sKey)
+{
+   int64_t nValue = 0;
+
+   Integer_Read (j, sKey, nValue);
+
+   return (nValue >= 0  &&  nValue <= 255) ? static_cast<uint8_t> (nValue) : 0;
+}
+
+// An array of exactly nCount numbers.
+static bool Array_Read (const ordered_json& j, const char* sKey, double* pd, size_t nCount)
+{
+   const ordered_json* pValue  = Member (j, sKey);
+   bool                bResult = pValue  &&  pValue->is_array ()  &&  pValue->size () == nCount;
+
+   for (size_t n = 0; bResult  &&  n < nCount; n++)
+      bResult = (*pValue)[n].is_number ();
+
+   for (size_t n = 0; bResult  &&  n < nCount; n++)
+      pd[n] = (*pValue)[n].get<double> ();
+
+   return bResult;
+}
+
 void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
-   RMCOBJECT* pModelIO = dynamic_cast<RMCOBJECT*> (pModel);
-   MAP_OBJECT_TYPE Type;
-   MAP_OBJECT_OWNER Owner;
-   MAP_OBJECT_TRANSFORM Transform;
-   MAP_OBJECT_ORBIT_CELESTIAL Orbit_Spin;
-   MAP_OBJECT_BOUND Bound;
-   MAP_OBJECT_PROPERTIES_CELESTIAL Properties;
-   uint32_t nChildren;
+   RMCOBJECT*                      pModelIO   = dynamic_cast<RMCOBJECT*> (pModel);
+   const ordered_json&             j          = jSrc;
+   const ordered_json*             pOrbit     = Group (j, "Orbit");
+   const ordered_json*             pSpin      = Group (j, "Spin");
+   const ordered_json*             pRing      = Group (j, "Ring");
+   const ordered_json*             pResource  = Group (j, "Resource");
+   MAP_OBJECT_TYPE                 Type       = {};
+   MAP_OBJECT_OWNER                Owner      = {};
+   MAP_OBJECT_TRANSFORM            Transform  = {};
+   MAP_OBJECT_ORBIT_CELESTIAL      Orbit_Spin = {};
+   MAP_OBJECT_BOUND                Bound      = {};
+   MAP_OBJECT_PROPERTIES_CELESTIAL Properties = {};
+   int64_t                         nResource  = 0;
+   int64_t                         nChildren  = 0;
+   double                          dColor     = 0.0;
+   uint32_t                        nColor     = 0;
+   std::string                     sReference;
 
-   Type.bType     = jSrc["pType"]["bType"];
-   Type.bSubtype  = jSrc["pType"]["bSubtype"];
-   Type.bFiction  = jSrc["pType"]["bFiction"];
+   Type.bType    = Byte_Read (j, "bType");
+   Type.bSubtype = Byte_Read (j, "bSubtype");
+   Type.bFiction = Byte_Read (j, "bFiction");
 
-   Owner.twOwner  = jSrc["pOwner"]["twRPersonaIx"];
+   Transform.d4Rotation[3] = 1.0;
+   Transform.d3Scale[0]    = 1.0;
+   Transform.d3Scale[1]    = 1.0;
+   Transform.d3Scale[2]    = 1.0;
 
-   int n;
+   // Position holds what the object's type reads there: an orbit's element
+   // rates, a body's tilt rate, else a position. Only one of them is sent.
+   Array_Read (j, "dp3Position",   Transform.d3Position, 3);
+   Array_Read (j, "dv3Precession", Transform.d3Position, 3);
+   if (pOrbit)
+      Array_Read (*pOrbit, "d3Precession", Transform.d3Position, 3);
 
-   for (n = 0; n < 3; n++)
-      Transform.d3Position[n] = jSrc["pTransform"]["Position"][n];
+   Array_Read (j, "dq4Rotation", Transform.d4Rotation, 4);
+   Array_Read (j, "dd3Scale",    Transform.d3Scale,    3);
+   Array_Read (j, "dd3Bound",    Bound.d3Max,          3);
 
-   for (n = 0; n < 4; n++)
-      Transform.d4Rotation[n] = jSrc["pTransform"]["Rotation"][n];
+   // Orbit, Spin and Ring share the orbit fields.
+   if (pOrbit)
+   {
+      Integer_Read (*pOrbit, "dtxPeriod", Orbit_Spin.dtxPeriod);
+      Integer_Read (*pOrbit, "dtxOrigin", Orbit_Spin.dtxOrigin);
+      Double_Read  (*pOrbit, "dA",        Orbit_Spin.dA);
+      Double_Read  (*pOrbit, "dB",        Orbit_Spin.dB);
+   }
+   else if (pSpin)
+   {
+      Integer_Read (*pSpin, "dtxPeriod", Orbit_Spin.dtxPeriod);
+      Integer_Read (*pSpin, "dtxOrigin", Orbit_Spin.dtxOrigin);
+   }
 
-   for (n = 0; n < 3; n++)
-      Transform.d3Scale[n]    = jSrc["pTransform"]["Scale"][n];
+   if (pRing)
+   {
+      Double_Read (*pRing, "dOuter", Orbit_Spin.dA);
+      Double_Read (*pRing, "dInner", Orbit_Spin.dB);
+   }
 
-   for (n = 0; n < 3; n++)
-      Bound.d3Max[n]          = jSrc["pBound"]["Max"][n];
+   // fBrightness and fReflectivity carry an orbit's node axis when there is one.
+   // fColor arrives as the colour's (or a star's temperature's) integer value;
+   // the field holds that integer's bits.
+   Float_Read  (j, "fMass",         Properties.fMass);
+   Float_Read  (j, "fGravity",      Properties.fGravity);
+   Float_Read  (j, "fBrightness",   Properties.fBrightness);
+   Float_Read  (j, "fReflectivity", Properties.fReflectivity);
+   Double_Read (j, "fColor",        dColor);
 
-   Orbit_Spin.dtxPeriod    = jSrc["pOrbit_Spin"]["dtxPeriod"];
-   Orbit_Spin.dtxOrigin    = jSrc["pOrbit_Spin"]["dtxOrigin"];
-   Orbit_Spin.dA           = jSrc["pOrbit_Spin"]["dA"];
-   Orbit_Spin.dB           = jSrc["pOrbit_Spin"]["dB"];
+   if (dColor >= 0.0  &&  dColor <= 4294967295.0)
+      nColor = static_cast<uint32_t> (std::llround (dColor));
+   memcpy (&Properties.fColor, &nColor, sizeof (Properties.fColor));
 
-   Properties.fMass         = jSrc["pProperties"]["fMass"];
-   Properties.fGravity      = jSrc["pProperties"]["fGravity"];
-   Properties.fColor        = jSrc["pProperties"]["fColor"];
-   Properties.fBrightness   = jSrc["pProperties"]["fBrightness"];
-   Properties.fReflectivity = jSrc["pProperties"]["fReflectivity"];
+   if (pResource)
+   {
+      Integer_Read (*pResource, "qwResource", nResource);
+      sReference = Text (*pResource, "sReference");
+   }
+   if (Member (j, "sAttachment"))
+      sReference = Text (j, "sAttachment");
 
-   nChildren = jSrc["nChildren"];
+   Integer_Read (j, "nChildren", nChildren);
 
-   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (jSrc["pName"]["wsRMCObjectId"].get<std::string> ().c_str ()));
+   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (Text (j, "wsName").c_str ()));
    pModelIO->Type (Type);
    pModelIO->Owner (Owner);
-   pModelIO->Resource (jSrc["pResource"]["qwResource"], jSrc["pResource"]["sName"], jSrc["pResource"]["sReference"]);
+   pModelIO->Resource (static_cast<uint64_t> (nResource), pResource ? Text (*pResource, "sName") : std::string (), sReference);
    pModelIO->Transform (Transform);
    pModelIO->Orbit_Spin (Orbit_Spin);
    pModelIO->Bound (Bound);
    pModelIO->Properties (Properties);
-   pModelIO->Children (nChildren);
+   pModelIO->Children (nChildren > 0 ? static_cast<uint32_t> (nChildren) : 0);
 }
 
 bool IO_RMCOBJECT::Attach ()
