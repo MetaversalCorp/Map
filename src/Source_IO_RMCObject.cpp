@@ -9,6 +9,7 @@
 #include "pch.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 using namespace RMAP::MAP;
@@ -565,24 +566,45 @@ static bool Array_Read (const ordered_json& j, const char* sKey, double* pd, siz
    return bResult;
 }
 
+// A colour: "RRGGBB" (a leading "#" or "0x" is allowed) or its integer value.
+static void Color_Read (const ordered_json& j, const char* sKey, uint32_t& nColor)
+{
+   const ordered_json* pValue = Member (j, sKey);
+
+   if (pValue  &&  pValue->is_string ())
+   {
+      std::string sColor  = pValue->get<std::string> ();
+      size_t      nOffset = 0;
+
+      if (!sColor.empty ()  &&  sColor[0] == '#')
+         nOffset = 1;
+      else if (sColor.size () >= 2  &&  sColor[0] == '0'  &&  (sColor[1] == 'x'  ||  sColor[1] == 'X'))
+         nOffset = 2;
+
+      nColor = static_cast<uint32_t> (strtoul (sColor.c_str () + nOffset, NULL, 16));
+   }
+   else if (pValue  &&  pValue->is_number ()  &&  pValue->get<double> () >= 0.0  &&  pValue->get<double> () <= 4294967295.0)
+      nColor = static_cast<uint32_t> (pValue->get<double> ());
+}
+
 void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
-   RMCOBJECT*                      pModelIO   = dynamic_cast<RMCOBJECT*> (pModel);
-   const ordered_json&             j          = jSrc;
-   const ordered_json*             pOrbit     = Group (j, "Orbit");
-   const ordered_json*             pSpin      = Group (j, "Spin");
-   const ordered_json*             pRing      = Group (j, "Ring");
-   const ordered_json*             pResource  = Group (j, "Resource");
-   MAP_OBJECT_TYPE                 Type       = {};
-   MAP_OBJECT_OWNER                Owner      = {};
-   MAP_OBJECT_TRANSFORM            Transform  = {};
-   MAP_OBJECT_ORBIT_CELESTIAL      Orbit_Spin = {};
-   MAP_OBJECT_BOUND                Bound      = {};
-   MAP_OBJECT_PROPERTIES_CELESTIAL Properties = {};
-   int64_t                         nResource  = 0;
-   int64_t                         nChildren  = 0;
-   double                          dColor     = 0.0;
-   uint32_t                        nColor     = 0;
+   RMCOBJECT*                      pModelIO     = dynamic_cast<RMCOBJECT*> (pModel);
+   const ordered_json&             j            = jSrc;
+   const ordered_json*             pOrbit       = Group (j, "Orbit");
+   const ordered_json*             pSpin        = Group (j, "Spin");
+   const ordered_json*             pRing        = Group (j, "Ring");
+   const ordered_json*             pResource    = Group (j, "Resource");
+   MAP_OBJECT_TYPE                 Type         = {};
+   MAP_OBJECT_OWNER                Owner        = {};
+   MAP_OBJECT_TRANSFORM            Transform    = {};
+   MAP_OBJECT_ORBIT_CELESTIAL      Orbit_Spin   = {};
+   MAP_OBJECT_BOUND                Bound        = {};
+   MAP_OBJECT_PROPERTIES_CELESTIAL Properties   = {};
+   int64_t                         nResource    = 0;
+   int64_t                         nChildren    = 0;
+   double                          dTemperature = 0.0;
+   uint32_t                        nColor       = 0;
    std::string                     sReference;
 
    Type.bType    = Byte_Read (j, "bType");
@@ -625,18 +647,37 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
       Double_Read (*pRing, "dInner", Orbit_Spin.dB);
    }
 
-   // fBrightness and fReflectivity carry an orbit's node axis when there is one.
-   // fColor arrives as the colour's (or a star's temperature's) integer value;
-   // the field holds that integer's bits.
-   Float_Read  (j, "fMass",         Properties.fMass);
-   Float_Read  (j, "fGravity",      Properties.fGravity);
-   Float_Read  (j, "fBrightness",   Properties.fBrightness);
-   Float_Read  (j, "fReflectivity", Properties.fReflectivity);
-   Double_Read (j, "fColor",        dColor);
+   // fColor holds a star's temperature (kelvin) or anything else's colour as
+   // that integer's bits.
+   Float_Read (j, "fMass",         Properties.fMass);
+   Float_Read (j, "fGravity",      Properties.fGravity);
+   Float_Read (j, "fBrightness",   Properties.fBrightness);
+   Float_Read (j, "fReflectivity", Properties.fReflectivity);
 
-   if (dColor >= 0.0  &&  dColor <= 4294967295.0)
-      nColor = static_cast<uint32_t> (std::llround (dColor));
+   if (Type.bType == MAP_OBJECT_CELESTIAL::MAP_OBJECT_TYPE_CELESTIAL_STAR)
+   {
+      Double_Read (j, "fTemperature", dTemperature);
+
+      if (dTemperature >= 0.0  &&  dTemperature <= 4294967295.0)
+         nColor = static_cast<uint32_t> (dTemperature);
+   }
+   else
+      Color_Read (j, "rgbColor", nColor);
+
    memcpy (&Properties.fColor, &nColor, sizeof (Properties.fColor));
+
+   // An orbit's node axis shares fBrightness and fReflectivity (x, y; z is
+   // implied). Only a unit vector with z of 0 or more is taken.
+   if (pOrbit)
+   {
+      double d3Axis[3] = {};
+
+      if (Array_Read (*pOrbit, "dv3Axis", d3Axis, 3)  &&  d3Axis[2] >= 0.0  &&  std::fabs (d3Axis[0] * d3Axis[0] + d3Axis[1] * d3Axis[1] + d3Axis[2] * d3Axis[2] - 1.0) <= 1e-6)
+      {
+         Properties.fBrightness   = static_cast<float> (d3Axis[0]);
+         Properties.fReflectivity = static_cast<float> (d3Axis[1]);
+      }
+   }
 
    if (pResource)
    {
