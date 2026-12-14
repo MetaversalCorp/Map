@@ -38,6 +38,18 @@ void Convert_RMPOBJECT_NAME         (ordered_json& jRequest_Out, const ordered_j
 
 void Convert_RMROOT_NAME            (ordered_json& jRequest_Out, const ordered_json& jRequest_In);
 
+// Reading an object. A field that is missing or of the wrong JSON type keeps its
+// default; none of these throw, since they run on the socket thread.
+
+const ordered_json* Json_Member       (const ordered_json& j, const char* sKey);
+const ordered_json* Json_Group        (const ordered_json& j, const char* sKey);
+std::string         Json_Text         (const ordered_json& j, const char* sKey);
+void                Json_Double_Read  (const ordered_json& j, const char* sKey, double& dValue);
+void                Json_Float_Read   (const ordered_json& j, const char* sKey, float& fValue);
+void                Json_Integer_Read (const ordered_json& j, const char* sKey, int64_t& nValue);
+uint8_t             Json_Byte_Read    (const ordered_json& j, const char* sKey);
+bool                Json_Array_Read   (const ordered_json& j, const char* sKey, double* pd, size_t nCount);
+
 /////////////////////////////////////////////////////////////////////
 
 #define MVO_SIZE_RMOBJECTID                               48

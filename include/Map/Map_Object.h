@@ -264,6 +264,7 @@ namespace RMAP
          bool IsBody           () const;
          bool IsCounterweight  () const;
          bool HasOrbit         () const;
+         bool HasSpin          () const;
          bool Ring             (uint8_t bType_Parent, double& dInner, double& dOuter) const;
 
          void Position (int64_t ttNow, double& dX, double& dY, double& dZ)                 const override;
@@ -282,7 +283,8 @@ namespace RMAP
          void Properties (const MAP_OBJECT_PROPERTIES_CELESTIAL& _Properties)&;
 
       private:
-         VEC3 Ellipse (double dE) const;
+         VEC3   Ellipse   (double dE)     const;
+         double SpinAngle (int64_t ttNow) const;
 
          mutable std::mutex   m_mxCounterweight;
          mutable bool         m_bCounterweight;

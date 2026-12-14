@@ -373,12 +373,15 @@ IO_RMROOT::FACTORY* IO_RMROOT::factory ()
 
 void IO_RMROOT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
-   RMROOT* pModelIO = dynamic_cast<RMROOT*> (pModel);
-   MAP_OBJECT_OWNER Owner;
+   RMROOT*             pModelIO = dynamic_cast<RMROOT*> (pModel);
+   const ordered_json& j        = jSrc;
+   MAP_OBJECT_OWNER    Owner    = {};
+   int64_t             nOwner   = 0;
 
-   Owner.twOwner = jSrc["pOwner"]["twRPersonaIx"];
+   Json_Integer_Read (j, "twRPersonaIx", nOwner);
+   Owner.twOwner = static_cast<uint64_t> (nOwner);
 
-   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (jSrc["pName"]["wsRMRootId"].template get<std::string> ().c_str ()));
+   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (Json_Text (j, "wsName").c_str ()));
    pModelIO->Owner (Owner);
 }
 

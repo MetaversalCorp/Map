@@ -444,75 +444,61 @@ IO_RMTOBJECT::FACTORY* IO_RMTOBJECT::factory ()
    return new FACTORY ("Socket.IO", "RMTObject", MAP_OBJECT_CLASS_TERRESTRIAL, aAction, true);
 }
 
-//#define USE_MAP_ZUP
-
 void IO_RMTOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
-   RMTOBJECT* pModelIO = dynamic_cast<RMTOBJECT*> (pModel);
-   MAP_OBJECT_TYPE Type;
-   MAP_OBJECT_OWNER Owner;
-   MAP_OBJECT_TRANSFORM Transform;
-   MAP_OBJECT_BOUND Bound;
-   MAP_OBJECT_PROPERTIES_TERRESTIAL Properties;
-   uint32_t nChildren;
+   RMTOBJECT*                       pModelIO   = dynamic_cast<RMTOBJECT*> (pModel);
+   const ordered_json&              j          = jSrc;
+   const ordered_json*              pResource  = Json_Group (j, "Resource");
+   MAP_OBJECT_TYPE                  Type       = {};
+   MAP_OBJECT_OWNER                 Owner      = {};
+   MAP_OBJECT_TRANSFORM             Transform  = {};
+   MAP_OBJECT_BOUND                 Bound      = {};
+   MAP_OBJECT_PROPERTIES_TERRESTIAL Properties = {};
+   int64_t                          nOwner     = 0;
+   int64_t                          nResource  = 0;
+   int64_t                          nChildren  = 0;
+   std::string                      sReference;
 
-   Type.bType     = jSrc["pType"]["bType"];
-   Type.bSubtype  = jSrc["pType"]["bSubtype"];
-   Type.bFiction  = jSrc["pType"]["bFiction"];
+   Type.bType    = Json_Byte_Read (j, "bType");
+   Type.bSubtype = Json_Byte_Read (j, "bSubtype");
+   Type.bFiction = Json_Byte_Read (j, "bFiction");
 
-   Owner.twOwner  = jSrc["pOwner"]["twRPersonaIx"];
+   Json_Integer_Read (j, "twRPersonaIx", nOwner);
+   Owner.twOwner = static_cast<uint64_t> (nOwner);
 
-#ifdef USE_MAP_ZUP               // Temporarily disabled until Map Data is converted
-   int n;
+   Transform.d4Rotation[3] = 1.0;
+   Transform.d3Scale[0]    = 1.0;
+   Transform.d3Scale[1]    = 1.0;
+   Transform.d3Scale[2]    = 1.0;
 
-   for (n=0; n < 3; n++)
-      Transform.d3Position[n] = jSrc["pTransform"]["Position"][n];
+   Json_Array_Read (j, "dp3Position", Transform.d3Position, 3);
+   Json_Array_Read (j, "dq4Rotation", Transform.d4Rotation, 4);
+   Json_Array_Read (j, "dd3Scale",    Transform.d3Scale,    3);
+   Json_Array_Read (j, "dd3Bound",    Bound.d3Max,          3);
 
-   for (n = 0; n < 4; n++)
-      Transform.d4Rotation[n] = jSrc["pTransform"]["Rotation"][n];
+   Properties.bLockToGround = Json_Byte_Read (j, "bLockToGround");
+   Properties.bYouth        = Json_Byte_Read (j, "bYouth");
+   Properties.bAdult        = Json_Byte_Read (j, "bAdult");
+   Properties.bAvatar       = Json_Byte_Read (j, "bAvatar");
 
-   for (n = 0; n < 3; n++)
-      Transform.d3Scale[n]    = jSrc["pTransform"]["Scale"][n];
+   if (pResource)
+   {
+      Json_Integer_Read (*pResource, "qwResource", nResource);
+      sReference = Json_Text (*pResource, "sReference");
+   }
+   if (Json_Member (j, "sAttachment"))
+      sReference = Json_Text (j, "sAttachment");
 
-   for (n = 0; n < 3; n++)
-      Bound.d3Max[n]          = jSrc["pBound"]["Max"][n];
-#else
-double dP = jSrc["pTransform"]["Position"][2];
-double dR = jSrc["pTransform"]["Rotation"][2];
+   Json_Integer_Read (j, "nChildren", nChildren);
 
-   Transform.d3Position[0] =       jSrc["pTransform"]["Position"][0];
-   Transform.d3Position[1] = 0.0 - dP;
-   Transform.d3Position[2] =       jSrc["pTransform"]["Position"][1];
-
-   Transform.d4Rotation[0] =       jSrc["pTransform"]["Rotation"][0];
-   Transform.d4Rotation[1] = 0.0 - dR;
-   Transform.d4Rotation[2] =       jSrc["pTransform"]["Rotation"][1];
-   Transform.d4Rotation[3] =       jSrc["pTransform"]["Rotation"][3];
-
-   Transform.d3Scale[0]    =       jSrc["pTransform"]["Scale"][0];
-   Transform.d3Scale[1]    =       jSrc["pTransform"]["Scale"][2];
-   Transform.d3Scale[2]    =       jSrc["pTransform"]["Scale"][1];
-
-   Bound.d3Max[0]          =       jSrc["pBound"]["Max"][0];
-   Bound.d3Max[1]          =       jSrc["pBound"]["Max"][2];
-   Bound.d3Max[2]          =       jSrc["pBound"]["Max"][1];
-#endif
-
-   Properties.bLockToGround   = jSrc["pProperties"]["bLockToGround"];
-   Properties.bYouth          = jSrc["pProperties"]["bYouth"];
-   Properties.bAdult          = jSrc["pProperties"]["bAdult"];
-   Properties.bAvatar         = jSrc["pProperties"]["bAvatar"];
-
-   nChildren = jSrc["nChildren"];
-
-   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (jSrc["pName"]["wsRMTObjectId"].template get<std::string> ().c_str ()));
+   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (Json_Text (j, "wsName").c_str ()));
    pModelIO->Type (Type);
    pModelIO->Owner (Owner);
-   pModelIO->Resource (jSrc["pResource"]["qwResource"], jSrc["pResource"]["sName"], jSrc["pResource"]["sReference"]);
+   pModelIO->Resource (static_cast<uint64_t> (nResource), pResource ? Json_Text (*pResource, "sName") : std::string (), sReference);
    pModelIO->Transform (Transform);
    pModelIO->Bound (Bound);
    pModelIO->Properties (Properties);
-   pModelIO->Children (nChildren);
+   pModelIO->Children (nChildren > 0 ? static_cast<uint32_t> (nChildren) : 0);
 }
 
 bool IO_RMTOBJECT::Attach ()

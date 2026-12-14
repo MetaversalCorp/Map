@@ -24,8 +24,10 @@ using namespace RMAP::MAP;
 // A system's orbit turning is not passed to its children, so as a local
 // transform (world = parent * local) a system reports its orbit position and an
 // identity rotation, and its children are measured in exactly R. A body reports
-// B (t) and no offset. A system with dtxPeriod = 0 does not orbit: its
-// Transform.Position is a plain offset in R.
+// B (t) and no offset. A system with a period but no ellipse (dA = dB = 0) spins
+// like a surface: q = R * Rz (spin (t)), p = parent p + R * Rz (spin (t)) *
+// Transform.Position, so its children turn with it. A system with dtxPeriod = 0
+// does not move: its Transform.Position is a plain offset in R.
 //
 // Types up to and including star systems, and satellites and transports, keep
 // the older reading: Transform.Position is an offset, Transform.Rotation a fixed
@@ -80,6 +82,34 @@ bool MAP_OBJECT_CELESTIAL::HasOrbit () const
    return (!IsBody ()  &&  m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE  &&  m_POD.Orbit.Celestial.dA != 0.0  &&  m_POD.Orbit.Celestial.dtxPeriod != 0);
 }
 
+// A system with a period but no ellipse: it spins about +Z like a surface.
+bool MAP_OBJECT_CELESTIAL::HasSpin () const
+{
+   return (IsSystem ()  &&  m_POD.Orbit.Celestial.dtxPeriod != 0  &&  m_POD.Orbit.Celestial.dA == 0.0  &&  m_POD.Orbit.Celestial.dB == 0.0);
+}
+
+// The spin angle about +Z (Z-up world) at ttNow. ttNow is TT ticks (1/64 s)
+// since J2000.0, and the spin phase is frac ((dtxOrigin + ttNow) / dtxPeriod),
+// taken in whole ticks so it stays exact at any date. A negative period turns
+// the other way (retrograde); no period is no turn.
+double MAP_OBJECT_CELESTIAL::SpinAngle (int64_t ttNow) const
+{
+   double  dAngle        = 0.0;
+   int64_t dtxSpinPeriod = m_POD.Orbit.Celestial.dtxPeriod;
+
+   if (dtxSpinPeriod != 0)
+   {
+      int64_t dtxAbs  = dtxSpinPeriod < 0 ? -dtxSpinPeriod : dtxSpinPeriod;
+      int64_t dtxSpin = ((m_POD.Orbit.Celestial.dtxOrigin + ttNow) % dtxAbs + dtxAbs) % dtxAbs;
+
+      dAngle = (static_cast<double> (dtxSpin) / static_cast<double> (dtxAbs)) * TWO_PI;
+      if (dtxSpinPeriod < 0)
+         dAngle = -dAngle;
+   }
+
+   return dAngle;
+}
+
 // A ring is a debris body sitting directly on a planet or moon body, with no
 // system between, so it never orbits: it is a flat annulus in the body's
 // equatorial (XY) plane, centred on the body, from Orbit.dB (inner radius) to
@@ -114,6 +144,16 @@ void MAP_OBJECT_CELESTIAL::Position (int64_t ttNow, double& dX, double& dY, doub
       dY = pos.dY;
       dZ = pos.dZ;
    }
+   else if (HasSpin ())
+   {
+      double dAngle = SpinAngle (ttNow);
+      double dCos   = std::cos (dAngle);
+      double dSin   = std::sin (dAngle);
+
+      dX = dCos * m_POD.Transform.d3Position[0] - dSin * m_POD.Transform.d3Position[1];
+      dY = dSin * m_POD.Transform.d3Position[0] + dCos * m_POD.Transform.d3Position[1];
+      dZ = m_POD.Transform.d3Position[2];
+   }
    else
    {
       dX = m_POD.Transform.d3Position[0];
@@ -126,34 +166,16 @@ void MAP_OBJECT_CELESTIAL::Rotation (int64_t ttNow, double& dQx, double& dQy, do
 {
    uint8_t bType = m_POD.Type.bType;
 
-   if (bType == MAP_OBJECT_TYPE_CELESTIAL_SURFACE)
+   if (bType == MAP_OBJECT_TYPE_CELESTIAL_SURFACE  ||  HasSpin ())
    {
-      int64_t dtxSpinPeriod = m_POD.Orbit.Celestial.dtxPeriod;
+      // A surface's diurnal spin about its body's polar axis, or a spinning
+      // system's turn about R's +Z.
+      double dHalf = SpinAngle (ttNow) * 0.5;
 
-      if (dtxSpinPeriod != 0)
-      {
-         // Diurnal spin about the body's polar axis +Z (Z-up world). ttNow is TT
-         // ticks (1/64 s) since J2000.0, and the spin phase is
-         // frac ((dtxOrigin + ttNow) / dtxPeriod), taken in whole ticks so it stays
-         // exact at any date. A negative period turns the other way (retrograde).
-         int64_t dtxAbs  = dtxSpinPeriod < 0 ? -dtxSpinPeriod : dtxSpinPeriod;
-         int64_t dtxSpin = ((m_POD.Orbit.Celestial.dtxOrigin + ttNow) % dtxAbs + dtxAbs) % dtxAbs;
-
-         double dAngle = (static_cast<double> (dtxSpin) / static_cast<double> (dtxAbs)) * TWO_PI;
-         if (dtxSpinPeriod < 0)
-            dAngle = -dAngle;
-
-         double dHalf = dAngle * 0.5;
-
-         dQx = 0.0;
-         dQy = 0.0;
-         dQz = std::sin (dHalf);
-         dQw = std::cos (dHalf);
-      }
-      else
-      {
-         dQx = 0.0;  dQy = 0.0;  dQz = 0.0;  dQw = 1.0;
-      }
+      dQx = 0.0;
+      dQy = 0.0;
+      dQz = std::sin (dHalf);
+      dQw = std::cos (dHalf);
    }
    else if (IsSystem ())
    {

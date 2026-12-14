@@ -484,92 +484,10 @@ IO_RMCOBJECT::FACTORY* IO_RMCOBJECT::factory ()
    return new FACTORY ("Socket.IO", "RMCObject", MAP_OBJECT_CLASS_CELESTIAL, aAction, true);
 }
 
-// Reading one object. A field that is missing or of the wrong JSON type keeps
-// its default; nothing here may throw, since it runs on the socket thread.
-
-static const ordered_json* Member (const ordered_json& j, const char* sKey)
-{
-   const ordered_json* pResult = NULL;
-
-   if (j.is_object ())
-   {
-      auto it = j.find (sKey);
-
-      if (it != j.end ())
-         pResult = &*it;
-   }
-
-   return pResult;
-}
-
-static const ordered_json* Group (const ordered_json& j, const char* sKey)
-{
-   const ordered_json* pResult = Member (j, sKey);
-
-   return (pResult  &&  pResult->is_object ()) ? pResult : NULL;
-}
-
-static std::string Text (const ordered_json& j, const char* sKey)
-{
-   const ordered_json* pValue = Member (j, sKey);
-
-   return (pValue  &&  pValue->is_string ()) ? pValue->get<std::string> () : std::string ();
-}
-
-static void Double_Read (const ordered_json& j, const char* sKey, double& dValue)
-{
-   const ordered_json* pValue = Member (j, sKey);
-
-   if (pValue  &&  pValue->is_number ())
-      dValue = pValue->get<double> ();
-}
-
-static void Float_Read (const ordered_json& j, const char* sKey, float& fValue)
-{
-   const ordered_json* pValue = Member (j, sKey);
-
-   if (pValue  &&  pValue->is_number ())
-      fValue = pValue->get<float> ();
-}
-
-static void Integer_Read (const ordered_json& j, const char* sKey, int64_t& nValue)
-{
-   const ordered_json* pValue = Member (j, sKey);
-
-   if (pValue  &&  pValue->is_number_integer ())
-      nValue = pValue->get<int64_t> ();
-   else if (pValue  &&  pValue->is_number ())
-      nValue = static_cast<int64_t> (pValue->get<double> ());
-}
-
-static uint8_t Byte_Read (const ordered_json& j, const char* sKey)
-{
-   int64_t nValue = 0;
-
-   Integer_Read (j, sKey, nValue);
-
-   return (nValue >= 0  &&  nValue <= 255) ? static_cast<uint8_t> (nValue) : 0;
-}
-
-// An array of exactly nCount numbers.
-static bool Array_Read (const ordered_json& j, const char* sKey, double* pd, size_t nCount)
-{
-   const ordered_json* pValue  = Member (j, sKey);
-   bool                bResult = pValue  &&  pValue->is_array ()  &&  pValue->size () == nCount;
-
-   for (size_t n = 0; bResult  &&  n < nCount; n++)
-      bResult = (*pValue)[n].is_number ();
-
-   for (size_t n = 0; bResult  &&  n < nCount; n++)
-      pd[n] = (*pValue)[n].get<double> ();
-
-   return bResult;
-}
-
 // A colour: "RRGGBB" (a leading "#" or "0x" is allowed) or its integer value.
 static void Color_Read (const ordered_json& j, const char* sKey, uint32_t& nColor)
 {
-   const ordered_json* pValue = Member (j, sKey);
+   const ordered_json* pValue = Json_Member (j, sKey);
 
    if (pValue  &&  pValue->is_string ())
    {
@@ -591,25 +509,29 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 {
    RMCOBJECT*                      pModelIO     = dynamic_cast<RMCOBJECT*> (pModel);
    const ordered_json&             j            = jSrc;
-   const ordered_json*             pOrbit       = Group (j, "Orbit");
-   const ordered_json*             pSpin        = Group (j, "Spin");
-   const ordered_json*             pRing        = Group (j, "Ring");
-   const ordered_json*             pResource    = Group (j, "Resource");
+   const ordered_json*             pOrbit       = Json_Group (j, "Orbit");
+   const ordered_json*             pSpin        = Json_Group (j, "Spin");
+   const ordered_json*             pRing        = Json_Group (j, "Ring");
+   const ordered_json*             pResource    = Json_Group (j, "Resource");
    MAP_OBJECT_TYPE                 Type         = {};
    MAP_OBJECT_OWNER                Owner        = {};
    MAP_OBJECT_TRANSFORM            Transform    = {};
    MAP_OBJECT_ORBIT_CELESTIAL      Orbit_Spin   = {};
    MAP_OBJECT_BOUND                Bound        = {};
    MAP_OBJECT_PROPERTIES_CELESTIAL Properties   = {};
+   int64_t                         nOwner       = 0;
    int64_t                         nResource    = 0;
    int64_t                         nChildren    = 0;
    double                          dTemperature = 0.0;
    uint32_t                        nColor       = 0;
    std::string                     sReference;
 
-   Type.bType    = Byte_Read (j, "bType");
-   Type.bSubtype = Byte_Read (j, "bSubtype");
-   Type.bFiction = Byte_Read (j, "bFiction");
+   Type.bType    = Json_Byte_Read (j, "bType");
+   Type.bSubtype = Json_Byte_Read (j, "bSubtype");
+   Type.bFiction = Json_Byte_Read (j, "bFiction");
+
+   Json_Integer_Read (j, "twRPersonaIx", nOwner);
+   Owner.twOwner = static_cast<uint64_t> (nOwner);
 
    Transform.d4Rotation[3] = 1.0;
    Transform.d3Scale[0]    = 1.0;
@@ -618,45 +540,45 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 
    // Position holds what the object's type reads there: an orbit's element
    // rates, a body's tilt rate, else a position. Only one of them is sent.
-   Array_Read (j, "dp3Position",   Transform.d3Position, 3);
-   Array_Read (j, "dv3Precession", Transform.d3Position, 3);
+   Json_Array_Read (j, "dp3Position",   Transform.d3Position, 3);
+   Json_Array_Read (j, "dv3Precession", Transform.d3Position, 3);
    if (pOrbit)
-      Array_Read (*pOrbit, "d3Precession", Transform.d3Position, 3);
+      Json_Array_Read (*pOrbit, "d3Precession", Transform.d3Position, 3);
 
-   Array_Read (j, "dq4Rotation", Transform.d4Rotation, 4);
-   Array_Read (j, "dd3Scale",    Transform.d3Scale,    3);
-   Array_Read (j, "dd3Bound",    Bound.d3Max,          3);
+   Json_Array_Read (j, "dq4Rotation", Transform.d4Rotation, 4);
+   Json_Array_Read (j, "dd3Scale",    Transform.d3Scale,    3);
+   Json_Array_Read (j, "dd3Bound",    Bound.d3Max,          3);
 
    // Orbit, Spin and Ring share the orbit fields.
    if (pOrbit)
    {
-      Integer_Read (*pOrbit, "dtxPeriod", Orbit_Spin.dtxPeriod);
-      Integer_Read (*pOrbit, "dtxOrigin", Orbit_Spin.dtxOrigin);
-      Double_Read  (*pOrbit, "dA",        Orbit_Spin.dA);
-      Double_Read  (*pOrbit, "dB",        Orbit_Spin.dB);
+      Json_Integer_Read (*pOrbit, "dtxPeriod", Orbit_Spin.dtxPeriod);
+      Json_Integer_Read (*pOrbit, "dtxOrigin", Orbit_Spin.dtxOrigin);
+      Json_Double_Read  (*pOrbit, "dA",        Orbit_Spin.dA);
+      Json_Double_Read  (*pOrbit, "dB",        Orbit_Spin.dB);
    }
    else if (pSpin)
    {
-      Integer_Read (*pSpin, "dtxPeriod", Orbit_Spin.dtxPeriod);
-      Integer_Read (*pSpin, "dtxOrigin", Orbit_Spin.dtxOrigin);
+      Json_Integer_Read (*pSpin, "dtxPeriod", Orbit_Spin.dtxPeriod);
+      Json_Integer_Read (*pSpin, "dtxOrigin", Orbit_Spin.dtxOrigin);
    }
 
    if (pRing)
    {
-      Double_Read (*pRing, "dOuter", Orbit_Spin.dA);
-      Double_Read (*pRing, "dInner", Orbit_Spin.dB);
+      Json_Double_Read (*pRing, "dOuter", Orbit_Spin.dA);
+      Json_Double_Read (*pRing, "dInner", Orbit_Spin.dB);
    }
 
    // fColor holds a star's temperature (kelvin) or anything else's colour as
    // that integer's bits.
-   Float_Read (j, "fMass",         Properties.fMass);
-   Float_Read (j, "fGravity",      Properties.fGravity);
-   Float_Read (j, "fBrightness",   Properties.fBrightness);
-   Float_Read (j, "fReflectivity", Properties.fReflectivity);
+   Json_Float_Read (j, "fMass",         Properties.fMass);
+   Json_Float_Read (j, "fGravity",      Properties.fGravity);
+   Json_Float_Read (j, "fBrightness",   Properties.fBrightness);
+   Json_Float_Read (j, "fReflectivity", Properties.fReflectivity);
 
    if (Type.bType == MAP_OBJECT_CELESTIAL::MAP_OBJECT_TYPE_CELESTIAL_STAR)
    {
-      Double_Read (j, "fTemperature", dTemperature);
+      Json_Double_Read (j, "fTemperature", dTemperature);
 
       if (dTemperature >= 0.0  &&  dTemperature <= 4294967295.0)
          nColor = static_cast<uint32_t> (dTemperature);
@@ -672,7 +594,7 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    {
       double d3Axis[3] = {};
 
-      if (Array_Read (*pOrbit, "dv3Axis", d3Axis, 3)  &&  d3Axis[2] >= 0.0  &&  std::fabs (d3Axis[0] * d3Axis[0] + d3Axis[1] * d3Axis[1] + d3Axis[2] * d3Axis[2] - 1.0) <= 1e-6)
+      if (Json_Array_Read (*pOrbit, "dv3Axis", d3Axis, 3)  &&  d3Axis[2] >= 0.0  &&  std::fabs (d3Axis[0] * d3Axis[0] + d3Axis[1] * d3Axis[1] + d3Axis[2] * d3Axis[2] - 1.0) <= 1e-6)
       {
          Properties.fBrightness   = static_cast<float> (d3Axis[0]);
          Properties.fReflectivity = static_cast<float> (d3Axis[1]);
@@ -681,18 +603,18 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
 
    if (pResource)
    {
-      Integer_Read (*pResource, "qwResource", nResource);
-      sReference = Text (*pResource, "sReference");
+      Json_Integer_Read (*pResource, "qwResource", nResource);
+      sReference = Json_Text (*pResource, "sReference");
    }
-   if (Member (j, "sAttachment"))
-      sReference = Text (j, "sAttachment");
+   if (Json_Member (j, "sAttachment"))
+      sReference = Json_Text (j, "sAttachment");
 
-   Integer_Read (j, "nChildren", nChildren);
+   Json_Integer_Read (j, "nChildren", nChildren);
 
-   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (Text (j, "wsName").c_str ()));
+   pModelIO->Name (RMAP::CORE::UTILS::UTF8_to_Wchar (Json_Text (j, "wsName").c_str ()));
    pModelIO->Type (Type);
    pModelIO->Owner (Owner);
-   pModelIO->Resource (static_cast<uint64_t> (nResource), pResource ? Text (*pResource, "sName") : std::string (), sReference);
+   pModelIO->Resource (static_cast<uint64_t> (nResource), pResource ? Json_Text (*pResource, "sName") : std::string (), sReference);
    pModelIO->Transform (Transform);
    pModelIO->Orbit_Spin (Orbit_Spin);
    pModelIO->Bound (Bound);

@@ -121,6 +121,89 @@ void Convert_RMROOT_NAME (ordered_json& jRequest_Out, const ordered_json& jReque
 }
 
 /*******************************************************************************************************************************
+**                                                   Json                                                                     **
+*******************************************************************************************************************************/
+
+const ordered_json* Json_Member (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pResult = NULL;
+
+   if (j.is_object ())
+   {
+      auto it = j.find (sKey);
+
+      if (it != j.end ())
+         pResult = &*it;
+   }
+
+   return pResult;
+}
+
+const ordered_json* Json_Group (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pResult = Json_Member (j, sKey);
+
+   return (pResult  &&  pResult->is_object ()) ? pResult : NULL;
+}
+
+std::string Json_Text (const ordered_json& j, const char* sKey)
+{
+   const ordered_json* pValue = Json_Member (j, sKey);
+
+   return (pValue  &&  pValue->is_string ()) ? pValue->get<std::string> () : std::string ();
+}
+
+void Json_Double_Read (const ordered_json& j, const char* sKey, double& dValue)
+{
+   const ordered_json* pValue = Json_Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number ())
+      dValue = pValue->get<double> ();
+}
+
+void Json_Float_Read (const ordered_json& j, const char* sKey, float& fValue)
+{
+   const ordered_json* pValue = Json_Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number ())
+      fValue = pValue->get<float> ();
+}
+
+void Json_Integer_Read (const ordered_json& j, const char* sKey, int64_t& nValue)
+{
+   const ordered_json* pValue = Json_Member (j, sKey);
+
+   if (pValue  &&  pValue->is_number_integer ())
+      nValue = pValue->get<int64_t> ();
+   else if (pValue  &&  pValue->is_number ())
+      nValue = static_cast<int64_t> (pValue->get<double> ());
+}
+
+uint8_t Json_Byte_Read (const ordered_json& j, const char* sKey)
+{
+   int64_t nValue = 0;
+
+   Json_Integer_Read (j, sKey, nValue);
+
+   return (nValue >= 0  &&  nValue <= 255) ? static_cast<uint8_t> (nValue) : 0;
+}
+
+// An array of exactly nCount numbers.
+bool Json_Array_Read (const ordered_json& j, const char* sKey, double* pd, size_t nCount)
+{
+   const ordered_json* pValue  = Json_Member (j, sKey);
+   bool                bResult = pValue  &&  pValue->is_array ()  &&  pValue->size () == nCount;
+
+   for (size_t n = 0; bResult  &&  n < nCount; n++)
+      bResult = (*pValue)[n].is_number ();
+
+   for (size_t n = 0; bResult  &&  n < nCount; n++)
+      pd[n] = (*pValue)[n].get<double> ();
+
+   return bResult;
+}
+
+/*******************************************************************************************************************************
 **                                                   CLASS (IO_OBJECT)                                                        **
 *******************************************************************************************************************************/
 
