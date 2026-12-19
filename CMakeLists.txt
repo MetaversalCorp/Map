@@ -120,11 +120,6 @@ source_group("src\\Source"     FILES ${Map_GROUP_SOURCE})
 # Map must also link those (see RMAP's README). Building RMAP from source thus
 # inherits RMAP's build prerequisites (Go, plus NASM on Windows); point
 # Map_USE_SYSTEM_RMAP at a prebuilt copy to skip them.
-#
-# NOTE: Map's sources still use the pre-RMAP names (<MVMF.h>, the MV:: namespace,
-# SB_OBJECT, LIBRARY, PLUGIN, ...). Until that source migration is done - the
-# same migration RMAP left to be completed by hand - Map configures but does not
-# yet compile.
 # ---------------------------------------------------------------------------
 
 option(Map_USE_SYSTEM_RMAP "Use an external RMAP (find_package) instead of the git-built copy" OFF)
@@ -172,6 +167,59 @@ if(NOT Map_USE_SYSTEM_RMAP)
 else()
    find_package(RMAP CONFIG REQUIRED)
    target_link_libraries(Map PUBLIC RMAP::RMAP)
+endif()
+
+# ---------------------------------------------------------------------------
+# Eclips3 (COMPILED). Map's geometry and time types: Map_Object.h hands out
+# Eclips3 points, vectors, scales and quaternions, so a consumer needs Eclips3's
+# headers and library. Added the same way as RMAP:
+#   Map_USE_SYSTEM_ECLIPS3=OFF -> git-clone + build Eclips3 from source at build
+#      time into third_party/eclips3 (not committed).
+#   Map_USE_SYSTEM_ECLIPS3=ON  -> find_package(Eclips3 CONFIG REQUIRED) ->
+#      Eclips3::Eclips3.
+# ---------------------------------------------------------------------------
+
+option(Map_USE_SYSTEM_ECLIPS3 "Use an external Eclips3 (find_package) instead of the git-built copy" OFF)
+
+if(NOT Map_USE_SYSTEM_ECLIPS3)
+   include(ExternalProject)
+
+   set(Map_ECLIPS3_DIR    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/eclips3")
+   set(Map_ECLIPS3_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/eclips3/$<CONFIG>")
+   set(Map_ECLIPS3_LIB
+      "${Map_ECLIPS3_PREFIX}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}Eclips3${CMAKE_STATIC_LIBRARY_SUFFIX}")
+
+   if(EXISTS "${Map_ECLIPS3_DIR}/.git")
+      set(_eclips3_git_args)
+   else()
+      set(_eclips3_git_args
+         GIT_REPOSITORY https://github.com/MetaversalCorp/Eclips3.git
+         GIT_TAG        main
+         GIT_SHALLOW    ON)
+   endif()
+
+   ExternalProject_Add(eclips3_build
+      ${_eclips3_git_args}
+      SOURCE_DIR "${Map_ECLIPS3_DIR}"
+      BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/eclips3/build"
+      UPDATE_DISCONNECTED ON
+      CMAKE_ARGS
+         -DCMAKE_INSTALL_PREFIX=${Map_ECLIPS3_PREFIX}
+         -DCMAKE_BUILD_TYPE=$<CONFIG>
+         -DECLIPS3_BUILD_TESTS=OFF
+      BUILD_COMMAND   ${CMAKE_COMMAND} --build   <BINARY_DIR> --config $<CONFIG>
+      INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --config $<CONFIG>
+      BUILD_BYPRODUCTS "${Map_ECLIPS3_LIB}")
+
+   add_dependencies(Map eclips3_build)
+
+   target_include_directories(Map PUBLIC
+      $<BUILD_INTERFACE:${Map_ECLIPS3_PREFIX}/include>)
+
+   target_link_libraries(Map PUBLIC $<BUILD_INTERFACE:${Map_ECLIPS3_LIB}>)
+else()
+   find_package(Eclips3 CONFIG REQUIRED)
+   target_link_libraries(Map PUBLIC Eclips3::Eclips3)
 endif()
 
 # ---------------------------------------------------------------------------

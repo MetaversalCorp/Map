@@ -54,7 +54,7 @@
          "\"dX\"                : \"DOUBLE\","                                      \
          "\"dY\"                : \"DOUBLE\","                                      \
          "\"dZ\"                : \"DOUBLE\","                                      \
-         "\"dw\"                : \"DOUBLE\""                                       \
+         "\"dW\"                : \"DOUBLE\""                                       \
       "},"                                                                          \
       "\"vScale\"          :"                                                       \
       "{"                                                                           \

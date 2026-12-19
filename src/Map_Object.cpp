@@ -11,25 +11,6 @@
 using namespace RMAP::MAP;
 
 /*******************************************************************************************************************************
-**                                                     CLASS (VEC3)                                                           **
-*******************************************************************************************************************************/
-
-double MAP_OBJECT::VEC3::Length () const
-{
-   return std::sqrt (dX * dX + dY * dY + dZ * dZ);
-}
-
-MAP_OBJECT::VEC3 MAP_OBJECT::VEC3::operator* (double dScale) const
-{
-   return { dX * dScale, dY * dScale, dZ * dScale };
-}
-
-MAP_OBJECT::VEC3 MAP_OBJECT::VEC3::operator+ (const VEC3& vRhs) const
-{
-   return { dX + vRhs.dX, dY + vRhs.dY, dZ + vRhs.dZ };
-}
-
-/*******************************************************************************************************************************
 **                                                     CLASS (MAP_OBJECT::Impl)                                               **
 *******************************************************************************************************************************/
 
@@ -174,43 +155,23 @@ void MAP_OBJECT::Children (uint32_t nChildren) &
    m_nChildren = nChildren;
 }
 
-void MAP_OBJECT::Position (int64_t ttNow, double& dX, double& dY, double& dZ) const
+ECLIPS3::DPOINT3 MAP_OBJECT::Position (int64_t ttNow) const
 {
    (void)ttNow;
-   dX = m_POD.Transform.d3Position[0];
-   dY = m_POD.Transform.d3Position[1];
-   dZ = m_POD.Transform.d3Position[2];
+
+   return { m_POD.Transform.d3Position[0], m_POD.Transform.d3Position[1], m_POD.Transform.d3Position[2] };
 }
 
-void MAP_OBJECT::Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const
+ECLIPS3::DQUAT4 MAP_OBJECT::Rotation (int64_t ttNow) const
 {
    (void)ttNow;
-   dQx = m_POD.Transform.d4Rotation[0];
-   dQy = m_POD.Transform.d4Rotation[1];
-   dQz = m_POD.Transform.d4Rotation[2];
-   dQw = m_POD.Transform.d4Rotation[3];
+
+   return { m_POD.Transform.d4Rotation[0], m_POD.Transform.d4Rotation[1], m_POD.Transform.d4Rotation[2], m_POD.Transform.d4Rotation[3] };
 }
 
-void MAP_OBJECT::Scale (double& dX, double& dY, double& dZ) const
+ECLIPS3::DDIAGONAL3 MAP_OBJECT::Scale () const
 {
-   dX = m_POD.Transform.d3Scale[0];
-   dY = m_POD.Transform.d3Scale[1];
-   dZ = m_POD.Transform.d3Scale[2];
-}
-
-void MAP_OBJECT::Position (int64_t ttNow, VEC3& vPosition) const
-{
-   Position (ttNow, vPosition.dX, vPosition.dY, vPosition.dZ);
-}
-
-void MAP_OBJECT::Rotation (int64_t ttNow, QUAT& qRotation) const
-{
-   Rotation (ttNow, qRotation.dX, qRotation.dY, qRotation.dZ, qRotation.dW);
-}
-
-void MAP_OBJECT::Scale (VEC3& vScale) const
-{
-   Scale (vScale.dX, vScale.dY, vScale.dZ);
+   return { m_POD.Transform.d3Scale[0], m_POD.Transform.d3Scale[1], m_POD.Transform.d3Scale[2] };
 }
 
 double MAP_OBJECT::Radius () const
@@ -274,37 +235,9 @@ const char* MAP_OBJECT::ClassName (MAP_OBJECT_CLASS eType)
    return pcszResult;
 }
 
-MAP_OBJECT::VEC3 MAP_OBJECT::RotateByQuat (double qx, double qy, double qz, double qw, double vx, double vy, double vz) const
-{
-   double cx1 = qy * vz - qz * vy;
-   double cy1 = qz * vx - qx * vz;
-   double cz1 = qx * vy - qy * vx;
-   double cx2 = qy * cz1 - qz * cy1;
-   double cy2 = qz * cx1 - qx * cz1;
-   double cz2 = qx * cy1 - qy * cx1;
-
-   return {
-      vx + 2.0 * (qw * cx1 + cx2),
-      vy + 2.0 * (qw * cy1 + cy2),
-      vz + 2.0 * (qw * cz1 + cz2),
-   };
-}
-
-MAP_OBJECT::QUAT MAP_OBJECT::QuatMultiply (const QUAT& q1, const QUAT& q2) const
-{
-   QUAT r;
-
-   r.dX = q1.dW * q2.dX + q1.dX * q2.dW + q1.dY * q2.dZ - q1.dZ * q2.dY;
-   r.dY = q1.dW * q2.dY - q1.dX * q2.dZ + q1.dY * q2.dW + q1.dZ * q2.dX;
-   r.dZ = q1.dW * q2.dZ + q1.dX * q2.dY - q1.dY * q2.dX + q1.dZ * q2.dW;
-   r.dW = q1.dW * q2.dW - q1.dX * q2.dX - q1.dY * q2.dY - q1.dZ * q2.dZ;
-
-   return r;
-}
-
 double MAP_OBJECT::SolveKepler (double dM_rad, double dEcc) const
 {
-   double dE = dEcc > 0.8 ? PI : dM_rad;
+   double dE = dEcc > 0.8 ? ECLIPS3::PI : dM_rad;
 
    for (int i = 0; i < 50; i++)
    {

@@ -9,6 +9,8 @@
 #ifndef RMAP_MAP_OBJECT_H
 #define RMAP_MAP_OBJECT_H
 
+#include <Eclips3/Geometry.h>
+
 namespace RMAP
 {
    namespace MAP
@@ -133,37 +135,17 @@ namespace RMAP
          MAP_OBJECT_PROPERTIES         Properties;
       };
 
+      // The POD is the wire and file record; its raw arrays carry class-dependent
+      // meaning, so its layout must never follow the geometry types.
+      static_assert (sizeof (MAP_OBJECT_TRANSFORM) == 80,  "MAP_OBJECT_TRANSFORM layout changed");
+      static_assert (sizeof (MAP_OBJECT_POD)       == 504, "MAP_OBJECT_POD layout changed");
+
       /*******************************************************************************************************************************
       **                                                 Object: MAP_OBJECT                                                         **
       *******************************************************************************************************************************/
 
-      constexpr double PI = 3.14159265358979323846;
-      constexpr double TWO_PI = 2.0 * PI;
-      constexpr double DEG_TO_RAD = PI / 180.0;
-
       class MAP_OBJECT
       {
-      public:
-         class VEC3
-         {
-         public:
-            double dX;
-            double dY;
-            double dZ;
-
-            double Length ()                    const;
-            VEC3   operator* (double dScale)    const;
-            VEC3   operator+ (const VEC3& vRhs) const;
-         };
-
-         struct QUAT
-         {
-            double dX;
-            double dY;
-            double dZ;
-            double dW;
-         };
-
       public:
          MAP_OBJECT (uint16_t wClass, uint64_t twObjectIx, const MAP_OBJECT_POD& Pod = {});
          virtual ~MAP_OBJECT ();
@@ -171,21 +153,19 @@ namespace RMAP
          static MAP_OBJECT* Create (uint16_t wClass, uint64_t twObjectIx, const MAP_OBJECT_POD& Pod);
          static const char* ClassName (MAP_OBJECT_CLASS eType);
 
-         void        Scale            (double& dX, double& dY, double& dZ)   const;
-         void        Scale            (VEC3& vScale)                         const;
-         double      Radius           ()                                     const;
-         uint32_t    ColorToU32       ()                                     const;
-         uint32_t    ColorDimToU32    ()                                     const;
-         uint32_t    ColorBrightToU32 ()                                     const;
+         ECLIPS3::DDIAGONAL3 Scale            ()                     const;
+         double              Radius           ()                     const;
+         uint32_t            ColorToU32       ()                     const;
+         uint32_t            ColorDimToU32    ()                     const;
+         uint32_t            ColorBrightToU32 ()                     const;
 
          bool GetTexture (const uint8_t*& pTex, int& nTexW, int& nTexH); // WRONG, shouldn't return pointer to pTex
          void SetTexture (const uint8_t* pTex, int nTexW, int nTexH);
 
-         virtual void Position (int64_t ttNow, double& dX, double& dY, double& dZ)                 const;
-         virtual void Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const;
-
-         void         Position (int64_t ttNow, VEC3& vPosition)                                    const;
-         void         Rotation (int64_t ttNow, QUAT& qRotation)                                    const;
+         // The object's place and orientation in its parent at ttNow (TT ticks
+         // since J2000.0). Each class computes its own (see MAP_OBJECT_CELESTIAL).
+         virtual ECLIPS3::DPOINT3 Position (int64_t ttNow) const;
+         virtual ECLIPS3::DQUAT4  Rotation (int64_t ttNow) const;
 
          // Accessors
          void     GetPOD   (MAP_OBJECT_POD& Pod)                                                   const &;
@@ -209,8 +189,6 @@ namespace RMAP
       protected:
          uint32_t          m_nChildren;
 
-         VEC3   RotateByQuat (double qx, double qy, double qz, double qw, double vx, double vy, double vz) const;
-         QUAT   QuatMultiply (const QUAT& q1, const QUAT& q2) const;
          double SolveKepler (double dM_rad, double dEcc) const;
 
       private:
@@ -223,10 +201,8 @@ namespace RMAP
       public:
          struct ORBIT_POSITION
          {
-            double dX;
-            double dY;
-            double dZ;
-            double dE;
+            ECLIPS3::DPOINT3 dp3Position;
+            double           dE;
          };
 
          enum eTYPE
@@ -267,14 +243,14 @@ namespace RMAP
          bool HasSpin          () const;
          bool Ring             (uint8_t bType_Parent, double& dInner, double& dOuter) const;
 
-         void Position (int64_t ttNow, double& dX, double& dY, double& dZ)                 const override;
-         void Rotation (int64_t ttNow, double& dQx, double& dQy, double& dQz, double& dQw) const override;
+         ECLIPS3::DPOINT3 Position         (int64_t ttNow)                                 const override;
+         ECLIPS3::DQUAT4  Rotation         (int64_t ttNow)                                 const override;
 
-         QUAT OrbitOrientation (int64_t ttNow)                    const;
-         bool PositionAtTick   (int64_t ttNow, ORBIT_POSITION& out) const;
-         VEC3 OrbitTrailPoint  (double dE, const QUAT& qOrbit)     const;
+         ECLIPS3::DQUAT4  OrbitOrientation (int64_t ttNow)                                 const;
+         bool             PositionAtTick   (int64_t ttNow, ORBIT_POSITION& out)            const;
+         ECLIPS3::DPOINT3 OrbitTrailPoint  (double dE, const ECLIPS3::DQUAT4& dq4Orbit)    const;
 
-         void Counterweight    (int64_t ttNow, uint32_t nChild, const CHILD_FN& fnChild, VEC3& vShift) const;
+         void             Counterweight    (int64_t ttNow, uint32_t nChild, const CHILD_FN& fnChild, ECLIPS3::DVECTOR3& dv3Shift) const;
 
          static const char* GetTypeName (eTYPE eType);
 
@@ -283,14 +259,14 @@ namespace RMAP
          void Properties (const MAP_OBJECT_PROPERTIES_CELESTIAL& _Properties)&;
 
       private:
-         VEC3   Ellipse   (double dE)     const;
-         double SpinAngle (int64_t ttNow) const;
+         ECLIPS3::DPOINT3 Ellipse   (double dE)     const;
+         double           SpinAngle (int64_t ttNow) const;
 
-         mutable std::mutex   m_mxCounterweight;
-         mutable bool         m_bCounterweight;
-         mutable int64_t      m_ttCounterweight;
-         mutable uint32_t     m_nCounterweight;
-         mutable VEC3         m_vCounterweight;
+         mutable std::mutex          m_mxCounterweight;
+         mutable bool                m_bCounterweight;
+         mutable int64_t             m_ttCounterweight;
+         mutable uint32_t            m_nCounterweight;
+         mutable ECLIPS3::DVECTOR3   m_dv3Counterweight;
       };
 
       class MAP_OBJECT_TERRESTRIAL : public MAP_OBJECT

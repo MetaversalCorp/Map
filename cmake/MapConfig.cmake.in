@@ -8,6 +8,10 @@ include(CMakeFindDependencyMacro)
 # RMAP package on CMAKE_PREFIX_PATH.
 find_dependency(RMAP)
 
+# Map's public header uses Eclips3's geometry types, so a consumer needs the
+# Eclips3 package on CMAKE_PREFIX_PATH too.
+find_dependency(Eclips3)
+
 # The header-only third-party libraries are linked PUBLIC when supplied via the
 # Map_USE_SYSTEM_* options (their imported targets appear in Map's link
 # interface), so a consumer must have the same packages available. Guarded so
