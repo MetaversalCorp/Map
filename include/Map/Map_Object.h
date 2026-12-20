@@ -59,8 +59,8 @@ namespace RMAP
 
       struct MAP_OBJECT_ORBIT_CELESTIAL
       {
-         int64_t               dtxPeriod;
-         int64_t               dtxOrigin;
+         int64_t               dttxPeriod;
+         int64_t               dttxOrigin;
          double                dA;
          double                dB;
       };

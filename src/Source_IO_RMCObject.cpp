@@ -218,8 +218,8 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_ORBIT_SPINX
       "\"twRMCObjectIx\"                     : 0,"
       "\"pOrbit_Spin\"                       :"
       "{"
-         "\"dtxPeriod\"                      : 0,"
-         "\"dtxOrigin\"                      : 0,"
+         "\"dttxPeriod\"                     : 0,"
+         "\"dttxOrigin\"                     : 0,"
          "\"dA\"                             : 0,"
          "\"dB\"                             : 0"
       "}"
@@ -306,8 +306,8 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RMCOBJECT_OPENX
       "},"
       "\"pOrbit_Spin\"                       :"
       "{"
-         "\"dtxPeriod\"                      : 0,"
-         "\"dtxOrigin\"                      : 0,"
+         "\"dttxPeriod\"                     : 0,"
+         "\"dttxOrigin\"                     : 0,"
          "\"dA\"                             : 0,"
          "\"dB\"                             : 0"
       "},"
@@ -553,15 +553,15 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    // Orbit, Spin and Ring share the orbit fields.
    if (pOrbit)
    {
-      Json_Integer_Read (*pOrbit, "dtxPeriod", Orbit_Spin.dtxPeriod);
-      Json_Integer_Read (*pOrbit, "dtxOrigin", Orbit_Spin.dtxOrigin);
-      Json_Double_Read  (*pOrbit, "dA",        Orbit_Spin.dA);
-      Json_Double_Read  (*pOrbit, "dB",        Orbit_Spin.dB);
+      Json_Integer_Read (*pOrbit, "dttxPeriod", Orbit_Spin.dttxPeriod);
+      Json_Integer_Read (*pOrbit, "dttxOrigin", Orbit_Spin.dttxOrigin);
+      Json_Double_Read  (*pOrbit, "dA",         Orbit_Spin.dA);
+      Json_Double_Read  (*pOrbit, "dB",         Orbit_Spin.dB);
    }
    else if (pSpin)
    {
-      Json_Integer_Read (*pSpin, "dtxPeriod", Orbit_Spin.dtxPeriod);
-      Json_Integer_Read (*pSpin, "dtxOrigin", Orbit_Spin.dtxOrigin);
+      Json_Integer_Read (*pSpin, "dttxPeriod", Orbit_Spin.dttxPeriod);
+      Json_Integer_Read (*pSpin, "dttxOrigin", Orbit_Spin.dttxOrigin);
    }
 
    if (pRing)

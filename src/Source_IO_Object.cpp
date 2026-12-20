@@ -33,10 +33,10 @@ void Convert_RMCOMMON_BOUND (ordered_json& jRequest_Out, const ordered_json& jRe
 
 void Convert_RMCOMMON_ORBIT_SPIN (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
 {
-   jRequest_Out["Orbit_Spin_dtxPeriod"] = jRequest_In["pOrbit_Spin"]["dtxPeriod"];
-   jRequest_Out["Orbit_Spin_dtxOrigin"] = jRequest_In["pOrbit_Spin"]["dtxOrigin"];
-   jRequest_Out["Orbit_Spin_dA"]        = jRequest_In["pOrbit_Spin"]["dA"];
-   jRequest_Out["Orbit_Spin_dB"]        = jRequest_In["pOrbit_Spin"]["dB"];
+   jRequest_Out["Orbit_Spin_dttxPeriod"] = jRequest_In["pOrbit_Spin"]["dttxPeriod"];
+   jRequest_Out["Orbit_Spin_dttxOrigin"] = jRequest_In["pOrbit_Spin"]["dttxOrigin"];
+   jRequest_Out["Orbit_Spin_dA"]         = jRequest_In["pOrbit_Spin"]["dA"];
+   jRequest_Out["Orbit_Spin_dB"]         = jRequest_In["pOrbit_Spin"]["dB"];
 }
 
 void Convert_RMCOMMON_RESOURCE (ordered_json& jRequest_Out, const ordered_json& jRequest_In)

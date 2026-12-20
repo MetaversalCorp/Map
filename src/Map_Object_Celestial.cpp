@@ -26,12 +26,12 @@ using namespace RMAP::MAP;
 // identity rotation, and its children are measured in exactly R. A body reports
 // B (t) and no offset. A system with a period but no ellipse (dA = dB = 0) spins
 // like a surface: q = R * Rz (spin (t)), p = parent p + R * Rz (spin (t)) *
-// Transform.Position, so its children turn with it. A system with dtxPeriod = 0
+// Transform.Position, so its children turn with it. A system with dttxPeriod = 0
 // does not move: its Transform.Position is a plain offset in R.
 //
 // Types up to and including star systems, and satellites and transports, keep
 // the older reading: Transform.Position is an offset, Transform.Rotation a fixed
-// orientation passed to the children, and an orbit (dA and dtxPeriod set) lies in
+// orientation passed to the children, and an orbit (dA and dttxPeriod set) lies in
 // the Transform.Rotation plane.
 
 MAP_OBJECT_CELESTIAL::MAP_OBJECT_CELESTIAL (uint16_t wClass, uint64_t twObjectIx, const MAP_OBJECT_POD& Pod) :
@@ -79,28 +79,28 @@ bool MAP_OBJECT_CELESTIAL::IsCounterweight () const
 
 bool MAP_OBJECT_CELESTIAL::HasOrbit () const
 {
-   return (!IsBody ()  &&  m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE  &&  m_POD.Orbit.Celestial.dA != 0.0  &&  m_POD.Orbit.Celestial.dtxPeriod != 0);
+   return (!IsBody ()  &&  m_POD.Type.bType != MAP_OBJECT_TYPE_CELESTIAL_SURFACE  &&  m_POD.Orbit.Celestial.dA != 0.0  &&  m_POD.Orbit.Celestial.dttxPeriod != 0);
 }
 
 // A system with a period but no ellipse: it spins about +Z like a surface.
 bool MAP_OBJECT_CELESTIAL::HasSpin () const
 {
-   return (IsSystem ()  &&  m_POD.Orbit.Celestial.dtxPeriod != 0  &&  m_POD.Orbit.Celestial.dA == 0.0  &&  m_POD.Orbit.Celestial.dB == 0.0);
+   return (IsSystem ()  &&  m_POD.Orbit.Celestial.dttxPeriod != 0  &&  m_POD.Orbit.Celestial.dA == 0.0  &&  m_POD.Orbit.Celestial.dB == 0.0);
 }
 
 // The spin angle about +Z (Z-up world) at ttNow. ttNow is TT ticks (1/64 s)
-// since J2000.0, and the spin phase is frac ((dtxOrigin + ttNow) / dtxPeriod),
+// since J2000.0, and the spin phase is frac ((dttxOrigin + ttNow) / dttxPeriod),
 // taken in whole ticks so it stays exact at any date. A negative period turns
 // the other way (retrograde); no period is no turn.
 double MAP_OBJECT_CELESTIAL::SpinAngle (int64_t ttNow) const
 {
    double  dAngle         = 0.0;
-   int64_t dttxSpinPeriod = m_POD.Orbit.Celestial.dtxPeriod;
+   int64_t dttxSpinPeriod = m_POD.Orbit.Celestial.dttxPeriod;
 
    if (dttxSpinPeriod != 0)
    {
       int64_t dttxAbs  = dttxSpinPeriod < 0 ? -dttxSpinPeriod : dttxSpinPeriod;
-      int64_t dttxSpin = ((m_POD.Orbit.Celestial.dtxOrigin + ttNow) % dttxAbs + dttxAbs) % dttxAbs;
+      int64_t dttxSpin = ((m_POD.Orbit.Celestial.dttxOrigin + ttNow) % dttxAbs + dttxAbs) % dttxAbs;
 
       dAngle = (static_cast<double> (dttxSpin) / static_cast<double> (dttxAbs)) * ECLIPS3::TWO_PI;
       if (dttxSpinPeriod < 0)
@@ -264,7 +264,7 @@ ECLIPS3::DPOINT3 MAP_OBJECT_CELESTIAL::Ellipse (double dE) const
 }
 
 // The orbit position at ttNow in the reference axes, O (t) * ellipse (E), with E
-// solving Kepler's equation for M = 2 pi frac ((dtxOrigin + t) / dtxPeriod), taken
+// solving Kepler's equation for M = 2 pi frac ((dttxOrigin + t) / dttxPeriod), taken
 // in whole ticks so it stays exact at any date.
 bool MAP_OBJECT_CELESTIAL::PositionAtTick (int64_t ttNow, ORBIT_POSITION& out) const
 {
@@ -275,9 +275,9 @@ bool MAP_OBJECT_CELESTIAL::PositionAtTick (int64_t ttNow, ORBIT_POSITION& out) c
       double  dA         = m_POD.Orbit.Celestial.dA;
       double  dB         = m_POD.Orbit.Celestial.dB;
       double  dEcc       = std::sqrt (std::max (0.0, 1.0 - (dB * dB) / (dA * dA)));
-      int64_t dttxPeriod = m_POD.Orbit.Celestial.dtxPeriod;
+      int64_t dttxPeriod = m_POD.Orbit.Celestial.dttxPeriod;
 
-      int64_t dttxInOrbit = ((m_POD.Orbit.Celestial.dtxOrigin + ttNow) % dttxPeriod + dttxPeriod) % dttxPeriod;
+      int64_t dttxInOrbit = ((m_POD.Orbit.Celestial.dttxOrigin + ttNow) % dttxPeriod + dttxPeriod) % dttxPeriod;
       double  dM          = (static_cast<double> (dttxInOrbit) / static_cast<double> (dttxPeriod)) * ECLIPS3::TWO_PI;
       double  dE          = SolveKepler (dM, dEcc);
 
