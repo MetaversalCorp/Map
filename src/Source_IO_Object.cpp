@@ -216,6 +216,21 @@ IO_OBJECT::~IO_OBJECT ()
 {
 }
 
+void IO_OBJECT::ClearGroup (const ordered_json& jChange, std::initializer_list<const char*> asKey)
+{
+   ordered_json& jData  = GetData ();
+   bool          bGroup = false;
+
+   for (const char* sKey : asKey)
+      bGroup = bGroup  ||  jChange.contains (sKey);
+
+   if (bGroup  &&  jData.is_object ())
+   {
+      for (const char* sKey : asKey)
+         jData.erase (sKey);
+   }
+}
+
 // An object whose text is not JSON is skipped; one bad row must not lose the
 // rest of the response.
 static bool Object_Parse (const ordered_json& jRow, ordered_json& jObject)

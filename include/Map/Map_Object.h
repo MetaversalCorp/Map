@@ -230,6 +230,11 @@ namespace RMAP
             MAP_OBJECT_TYPE_CELESTIAL_SURFACE = 20,
          };
 
+         enum eSUBTYPE
+         {
+            MAP_OBJECT_SUBTYPE_CELESTIAL_DEBRIS_RING = 1,
+         };
+
          typedef std::function<const MAP_OBJECT* (uint32_t)> CHILD_FN;
 
       public:
@@ -241,7 +246,7 @@ namespace RMAP
          bool IsCounterweight  () const;
          bool HasOrbit         () const;
          bool HasSpin          () const;
-         bool Ring             (uint8_t bType_Parent, double& dInner, double& dOuter) const;
+         bool Ring             (double& dInner, double& dOuter) const;
 
          ECLIPS3::DPOINT3 Position         (int64_t ttNow)                                 const override;
          ECLIPS3::DQUAT4  Rotation         (int64_t ttNow)                                 const override;

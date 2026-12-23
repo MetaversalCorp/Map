@@ -76,11 +76,19 @@ void Convert_RMCOBJECT_NAMEX (ordered_json& jRequest_Out, const ordered_json& jR
    Convert_RMCOBJECT_NAME (jRequest_Out, jRequest_In);
 }
 
-void Convert_RMCOBJECT_ORBIT_SPINX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+void Convert_RMCOBJECT_ORBITX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
 {
-   jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
+   jRequest_Out["twRMCObjectIx"]       = jRequest_In["twRMCObjectIx"];
 
-   Convert_RMCOMMON_ORBIT_SPIN (jRequest_Out, jRequest_In);
+   jRequest_Out["Orbit_dttxPeriod"]    = jRequest_In["pOrbit"]["dttxPeriod"];
+   jRequest_Out["Orbit_dttxOrigin"]    = jRequest_In["pOrbit"]["dttxOrigin"];
+   jRequest_Out["Orbit_dA"]            = jRequest_In["pOrbit"]["dA"];
+   jRequest_Out["Orbit_dB"]            = jRequest_In["pOrbit"]["dB"];
+   jRequest_Out["Orbit_Precession_dX"] = jRequest_In["pOrbit"]["vPrecession"]["dX"];
+   jRequest_Out["Orbit_Precession_dY"] = jRequest_In["pOrbit"]["vPrecession"]["dY"];
+   jRequest_Out["Orbit_Precession_dZ"] = jRequest_In["pOrbit"]["vPrecession"]["dZ"];
+   jRequest_Out["Orbit_Axis_dX"]       = jRequest_In["pOrbit"]["vAxis"]["dX"];
+   jRequest_Out["Orbit_Axis_dY"]       = jRequest_In["pOrbit"]["vAxis"]["dY"];
 }
 
 void Convert_RMCOBJECT_OWNERX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
@@ -88,6 +96,24 @@ void Convert_RMCOBJECT_OWNERX (ordered_json& jRequest_Out, const ordered_json& j
    jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
 
    Convert_RMCOMMON_OWNER (jRequest_Out, jRequest_In);
+}
+
+void Convert_RMCOBJECT_POSITIONX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+{
+   jRequest_Out["twRMCObjectIx"]         = jRequest_In["twRMCObjectIx"];
+
+   jRequest_Out["Transform_Position_dX"] = jRequest_In["pPosition"]["dX"];
+   jRequest_Out["Transform_Position_dY"] = jRequest_In["pPosition"]["dY"];
+   jRequest_Out["Transform_Position_dZ"] = jRequest_In["pPosition"]["dZ"];
+}
+
+void Convert_RMCOBJECT_PRECESSIONX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+{
+   jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
+
+   jRequest_Out["Precession_dX"] = jRequest_In["pPrecession"]["dX"];
+   jRequest_Out["Precession_dY"] = jRequest_In["pPrecession"]["dY"];
+   jRequest_Out["Precession_dZ"] = jRequest_In["pPrecession"]["dZ"];
 }
 
 void Convert_RMCOBJECT_PROPERTIESX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
@@ -102,6 +128,14 @@ void Convert_RMCOBJECT_RESOURCEX (ordered_json& jRequest_Out, const ordered_json
    jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
 
    Convert_RMCOMMON_RESOURCE (jRequest_Out, jRequest_In);
+}
+
+void Convert_RMCOBJECT_RINGX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+{
+   jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
+
+   jRequest_Out["Ring_dInner"]   = jRequest_In["pRing"]["dInner"];
+   jRequest_Out["Ring_dOuter"]   = jRequest_In["pRing"]["dOuter"];
 }
 
 void Convert_RMCOBJECT_RMCOBJECT_OPENX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
@@ -132,12 +166,34 @@ void Convert_RMCOBJECT_RMTOBJECT_OPENX (ordered_json& jRequest_Out, const ordere
    Convert_DCOORD (jRequest_Out, jRequest_In);
 }
 
-void Convert_RMCOBJECT_TRANSFORMX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+void Convert_RMCOBJECT_ROTATIONX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
 {
-   jRequest_Out["twRMCObjectIx"] = jRequest_In["twRMCObjectIx"];
+   jRequest_Out["twRMCObjectIx"]         = jRequest_In["twRMCObjectIx"];
 
-   Convert_RMCOMMON_TRANSFORM (jRequest_Out, jRequest_In);
-   Convert_DCOORD (jRequest_Out, jRequest_In);
+   jRequest_Out["Transform_Rotation_dX"] = jRequest_In["pRotation"]["dX"];
+   jRequest_Out["Transform_Rotation_dY"] = jRequest_In["pRotation"]["dY"];
+   jRequest_Out["Transform_Rotation_dZ"] = jRequest_In["pRotation"]["dZ"];
+   jRequest_Out["Transform_Rotation_dW"] = jRequest_In["pRotation"]["dW"];
+}
+
+void Convert_RMCOBJECT_SCALEX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+{
+   jRequest_Out["twRMCObjectIx"]      = jRequest_In["twRMCObjectIx"];
+
+   jRequest_Out["Transform_Scale_dX"] = jRequest_In["pScale"]["dX"];
+   jRequest_Out["Transform_Scale_dY"] = jRequest_In["pScale"]["dY"];
+   jRequest_Out["Transform_Scale_dZ"] = jRequest_In["pScale"]["dZ"];
+}
+
+void Convert_RMCOBJECT_SPINX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
+{
+   jRequest_Out["twRMCObjectIx"]         = jRequest_In["twRMCObjectIx"];
+
+   jRequest_Out["Spin_dttxPeriod"]       = jRequest_In["pSpin"]["dttxPeriod"];
+   jRequest_Out["Spin_dttxOrigin"]       = jRequest_In["pSpin"]["dttxOrigin"];
+   jRequest_Out["Transform_Position_dX"] = jRequest_In["pSpin"]["vPosition"]["dX"];
+   jRequest_Out["Transform_Position_dY"] = jRequest_In["pSpin"]["vPosition"]["dY"];
+   jRequest_Out["Transform_Position_dZ"] = jRequest_In["pSpin"]["vPosition"]["dZ"];
 }
 
 void Convert_RMCOBJECT_TYPEX (ordered_json& jRequest_Out, const ordered_json& jRequest_In)
@@ -211,20 +267,22 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_NAMEX
    Convert_RMCOBJECT_NAMEX
 );
 
-static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_ORBIT_SPINX
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_ORBITX
 (
-   "RMCObject:orbit_spin",
+   "RMCObject:orbit",
    "{"
       "\"twRMCObjectIx\"                     : 0,"
-      "\"pOrbit_Spin\"                       :"
+      "\"pOrbit\"                            :"
       "{"
          "\"dttxPeriod\"                     : 0,"
          "\"dttxOrigin\"                     : 0,"
          "\"dA\"                             : 0,"
-         "\"dB\"                             : 0"
+         "\"dB\"                             : 0,"
+         "\"vPrecession\"                    : { \"dX\": 0, \"dY\": 0, \"dZ\": 0             },"
+         "\"vAxis\"                          : { \"dX\": 0, \"dY\": 0                        }"
       "}"
    "}",
-   Convert_RMCOBJECT_ORBIT_SPINX
+   Convert_RMCOBJECT_ORBITX
 );
 
 static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_OWNERX
@@ -238,6 +296,26 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_OWNERX
       "}"
    "}",
    Convert_RMCOBJECT_OWNERX
+);
+
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_POSITIONX
+(
+   "RMCObject:position",
+   "{"
+      "\"twRMCObjectIx\"                     : 0,"
+      "\"pPosition\"                         : { \"dX\": 0, \"dY\": 0, \"dZ\": 0 }"
+   "}",
+   Convert_RMCOBJECT_POSITIONX
+);
+
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_PRECESSIONX
+(
+   "RMCObject:precession",
+   "{"
+      "\"twRMCObjectIx\"                     : 0,"
+      "\"pPrecession\"                       : { \"dX\": 0, \"dY\": 0, \"dZ\": 0 }"
+   "}",
+   Convert_RMCOBJECT_PRECESSIONX
 );
 
 static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_PROPERTIESX
@@ -270,6 +348,20 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RESOURCEX
       "}"
    "}",
    Convert_RMCOBJECT_RESOURCEX
+);
+
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RINGX
+(
+   "RMCObject:ring",
+   "{"
+      "\"twRMCObjectIx\"                     : 0,"
+      "\"pRing\"                             :"
+      "{"
+         "\"dInner\"                         : 0,"
+         "\"dOuter\"                         : 0"
+      "}"
+   "}",
+   Convert_RMCOBJECT_RINGX
 );
 
 static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RMCOBJECT_OPENX
@@ -407,26 +499,39 @@ static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_RMTOBJECT_CLOSEX
    NULL
 );
 
-static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_TRANSFORMX
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_ROTATIONX
 (
-   "RMCObject:transform",
+   "RMCObject:rotation",
    "{"
       "\"twRMCObjectIx\"                     : 0,"
-      "\"pTransform\"                        :"
+      "\"pRotation\"                         : { \"dX\": 0, \"dY\": 0, \"dZ\": 0, \"dW\": 0 }"
+   "}",
+   Convert_RMCOBJECT_ROTATIONX
+);
+
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_SCALEX
+(
+   "RMCObject:scale",
+   "{"
+      "\"twRMCObjectIx\"                     : 0,"
+      "\"pScale\"                            : { \"dX\": 0, \"dY\": 0, \"dZ\": 0 }"
+   "}",
+   Convert_RMCOBJECT_SCALEX
+);
+
+static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_SPINX
+(
+   "RMCObject:spin",
+   "{"
+      "\"twRMCObjectIx\"                     : 0,"
+      "\"pSpin\"                             :"
       "{"
-         "\"vPosition\"                      : { \"dX\": 0, \"dY\": 0, \"dZ\": 0             },"
-         "\"qRotation\"                      : { \"dX\": 0, \"dY\": 0, \"dZ\": 0, \"dW\": 0  },"
-         "\"vScale\"                         : { \"dX\": 0, \"dY\": 0, \"dZ\": 0             }"
-      "},"
-      "\"pCoord\"                            :"
-      "{"
-         "\"bCoord\"                         : 0,"
-         "\"dA\"                             : 0,"
-         "\"dB\"                             : 0,"
-         "\"dC\"                             : 0"
+         "\"dttxPeriod\"                     : 0,"
+         "\"dttxOrigin\"                     : 0,"
+         "\"vPosition\"                      : { \"dX\": 0, \"dY\": 0, \"dZ\": 0 }"
       "}"
    "}",
-   Convert_RMCOBJECT_TRANSFORMX
+   Convert_RMCOBJECT_SPINX
 );
 
 static const RMAP::SVC_SOCKETIO::CLIENT::ACTION IO_RMCOBJECT_TYPEX
@@ -453,15 +558,20 @@ std::map<std::string, const RMAP::CORE::CLIENT::ACTION*> IO_RMCOBJECT::aAction =
    { "INFO",               &IO_RMCOBJECT_INFOX              },
    { "BOUND",              &IO_RMCOBJECT_BOUNDX             },
    { "NAME",               &IO_RMCOBJECT_NAMEX              },
-   { "ORBIT_SPIN",         &IO_RMCOBJECT_ORBIT_SPINX        },
+   { "ORBIT",              &IO_RMCOBJECT_ORBITX             },
    { "OWNER",              &IO_RMCOBJECT_OWNERX             },
+   { "POSITION",           &IO_RMCOBJECT_POSITIONX          },
+   { "PRECESSION",         &IO_RMCOBJECT_PRECESSIONX        },
    { "PROPERTIES",         &IO_RMCOBJECT_PROPERTIESX        },
    { "RESOURCE",           &IO_RMCOBJECT_RESOURCEX          },
+   { "RING",               &IO_RMCOBJECT_RINGX              },
    { "RMCOBJECT_OPEN",     &IO_RMCOBJECT_RMCOBJECT_OPENX    },
    { "RMCOBJECT_CLOSE",    &IO_RMCOBJECT_RMCOBJECT_CLOSEX   },
    { "RMTOBJECT_OPEN",     &IO_RMCOBJECT_RMTOBJECT_OPENX    },
    { "RMTOBJECT_CLOSE",    &IO_RMCOBJECT_RMTOBJECT_CLOSEX   },
-   { "TRANSFORM",          &IO_RMCOBJECT_TRANSFORMX         },
+   { "ROTATION",           &IO_RMCOBJECT_ROTATIONX          },
+   { "SCALE",              &IO_RMCOBJECT_SCALEX             },
+   { "SPIN",               &IO_RMCOBJECT_SPINX              },
    { "TYPE",               &IO_RMCOBJECT_TYPEX              },
 };
 
@@ -621,6 +731,20 @@ void IO_RMCOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    pModelIO->Bound (Bound);
    pModelIO->Properties (Properties);
    pModelIO->Children (nChildren > 0 ? static_cast<uint32_t> (nChildren) : 0);
+}
+
+// Placement: the form (orbit, spin, ring, precession or position) follows from the type and the orbit, and outside an
+// orbit fBrightness and fReflectivity are sent only when set.
+void IO_RMCOBJECT::MergeData (ordered_json& jChange)
+{
+   if (jChange.is_object ())
+   {
+      ClearGroup (jChange, { "Orbit", "Spin", "Ring", "dv3Precession", "dp3Position", "fBrightness", "fReflectivity" });
+      ClearGroup (jChange, { "fTemperature", "rgbColor" });
+      ClearGroup (jChange, { "Resource", "sAttachment" });
+   }
+
+   IO_OBJECT::MergeData (jChange);
 }
 
 bool IO_RMCOBJECT::Attach ()

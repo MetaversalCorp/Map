@@ -27,6 +27,10 @@ namespace RMAP
 
          void Response (RMAP::CORE::CLIENT::IACTION* pIAction);
 
+      protected:
+         // Fields that depend on each other are sent together: a change carrying any key of the group replaces all of them.
+         void ClearGroup (const ordered_json& jChange, std::initializer_list<const char*> asKey);
+
       private:
          void ParseResponse (ordered_json& jResponse, ordered_json& jResult);
       };
@@ -55,6 +59,7 @@ namespace RMAP
          static FACTORY* factory ();
 
          void Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel) override;
+         void MergeData (ordered_json& jChange) override;
          bool Attach () override;
 
          static std::map<std::string, const RMAP::CORE::CLIENT::ACTION*> aAction;
@@ -151,6 +156,7 @@ namespace RMAP
          static FACTORY* factory ();
 
          void Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel) override;
+         void MergeData (ordered_json& jChange) override;
          bool Attach () override;
 
          static std::map<std::string, const RMAP::CORE::CLIENT::ACTION*> aAction;
@@ -343,6 +349,7 @@ namespace RMAP
          static FACTORY* factory ();
 
          void Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel) override;
+         void MergeData (ordered_json& jChange) override;
          bool Attach () override;
 
          static std::map<std::string, const RMAP::CORE::CLIENT::ACTION*> aAction;

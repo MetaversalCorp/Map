@@ -502,6 +502,14 @@ void IO_RMTOBJECT::Read (ordered_json& jSrc, RMAP::CORE::MODEL* pModel)
    pModelIO->Children (nChildren > 0 ? static_cast<uint32_t> (nChildren) : 0);
 }
 
+void IO_RMTOBJECT::MergeData (ordered_json& jChange)
+{
+   if (jChange.is_object ())
+      ClearGroup (jChange, { "Resource", "sAttachment" });
+
+   IO_OBJECT::MergeData (jChange);
+}
+
 bool IO_RMTOBJECT::Attach ()
 {
    bool bResult = IO_OBJECT::Attach ();

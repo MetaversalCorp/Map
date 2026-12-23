@@ -67,7 +67,8 @@ bool MAP_OBJECT_CELESTIAL::IsBody () const
    return (bType == MAP_OBJECT_TYPE_CELESTIAL_STAR
        ||  bType == MAP_OBJECT_TYPE_CELESTIAL_PLANET
        ||  bType == MAP_OBJECT_TYPE_CELESTIAL_MOON
-       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS);
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS
+       ||  bType == MAP_OBJECT_TYPE_CELESTIAL_SATELLITE);
 }
 
 // A system whose origin is its barycentre, so its children are shifted by its
@@ -110,17 +111,15 @@ double MAP_OBJECT_CELESTIAL::SpinAngle (int64_t ttNow) const
    return dAngle;
 }
 
-// A ring is a debris body sitting directly on a planet or moon body, with no
-// system between, so it never orbits: it is a flat annulus in the body's
-// equatorial (XY) plane, centred on the body, from Orbit.dB (inner radius) to
-// Orbit.dA (outer radius), in metres. Its texture is a radial strip whose
-// u = 0 column is the inner edge and u = 1 the outer edge.
-bool MAP_OBJECT_CELESTIAL::Ring (uint8_t bType_Parent, double& dInner, double& dOuter) const
+// A ring is a debris body whose subtype is ring. Being a body, it sits at its
+// parent's origin and never orbits: it is a flat annulus in its own XY plane
+// from Orbit.dB (inner radius) to Orbit.dA (outer radius), in metres. Its
+// texture is a radial strip whose u = 0 column is the inner edge and u = 1 the
+// outer edge.
+bool MAP_OBJECT_CELESTIAL::Ring (double& dInner, double& dOuter) const
 {
-   bool bRing = (m_POD.Type.bType == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS
-            &&  (bType_Parent == MAP_OBJECT_TYPE_CELESTIAL_PLANET  ||  bType_Parent == MAP_OBJECT_TYPE_CELESTIAL_MOON)
-            &&  m_POD.Orbit.Celestial.dB > 0.0
-            &&  m_POD.Orbit.Celestial.dA > m_POD.Orbit.Celestial.dB);
+   bool bRing = (m_POD.Type.bType    == MAP_OBJECT_TYPE_CELESTIAL_DEBRIS
+            &&  m_POD.Type.bSubtype == MAP_OBJECT_SUBTYPE_CELESTIAL_DEBRIS_RING);
 
    dInner = bRing ? m_POD.Orbit.Celestial.dB : 0.0;
    dOuter = bRing ? m_POD.Orbit.Celestial.dA : 0.0;
