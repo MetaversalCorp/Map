@@ -280,7 +280,7 @@ namespace RMAP
          enum eTYPE
          {
             _NULL          =  0,
-            ROOT           =  1,
+            MANTLE         =  1,
             WATER          =  2,
             LAND           =  3,
             COUNTRY        =  4,
